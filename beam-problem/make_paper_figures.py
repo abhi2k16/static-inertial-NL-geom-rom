@@ -5,7 +5,12 @@
 Fig. 1  releases meeting 1% vs charged CPU-hours: (a) archived E1-E16, (b) fresh F1-F16.
 Fig. 2  worst own-peak error per fresh release, Arms A and B.
 Fig. 3  E8 mode-5 history (last 10 ms) and error: FE, M2 (6 duals), M2 (7 duals), S0+I+P4.
+Fig. 4  beam, retained modes 1, 3, 5 and mode 7, and the two added directions (reads results/diagnosis/seventh_dual.npz from
+        diagnose_seventh_dual.py).
+
+    python make_paper_figures.py [fig1 fig2 fig3 fig4]   (default: all)
 """
+import sys
 import json
 from pathlib import Path
 
@@ -126,9 +131,64 @@ def fig3():
     fig.savefig(FIG / "fig_e8_mode5.png")
 
 
+def fig4():
+    g = np.load(RES / "diagnosis" / "seventh_dual.npz")
+    free = g["free"]
+    x = np.arange(F.N_ELEMENTS + 1) * F.LENGTH / F.N_ELEMENTS * 1e3
+
+    def field(vec, comp):
+        out = np.zeros(3 * (F.N_ELEMENTS + 1))
+        out[free] = vec
+        return out[comp::3]
+
+    fig = plt.figure(figsize=(7.0, 4.6))
+    grid = fig.add_gridspec(3, 2, height_ratios=(0.55, 1, 1), hspace=0.75, wspace=0.25)
+    ax = fig.add_subplot(grid[0, :])
+    ax.plot([0, x[-1]], [0, 0], color=INK, lw=3)
+    for x0, sgn in ((0, -1), (x[-1], 1)):
+        ax.add_patch(plt.Rectangle((x0 if sgn > 0 else x0 - 8, -6), 8, 12, facecolor=GRID, edgecolor=INK, hatch="////", lw=0.8))
+    ax.annotate("", (0, -9), (x[-1], -9), arrowprops=dict(arrowstyle="<->", color=INK, lw=0.8))
+    ax.text(x[-1] / 2, -12, "L = 228.6 mm", ha="center", va="top", fontsize=7)
+    ax.text(x[-1] / 2, 3.5, "40 corotational elements; width 12.7 mm, thickness 0.787 mm; clamped at both ends", ha="center", fontsize=7)
+    ax.set_xlim(-15, x[-1] + 15)
+    ax.set_ylim(-18, 9)
+    ax.axis("off")
+    ax.set_title("(a) Clamped-clamped beam", loc="left", fontsize=8)
+
+    ax = fig.add_subplot(grid[1:, 0])
+    modes = g["modes"]
+    for k, color, label in ((0, BLUE, "mode 1 (79.0 Hz)"), (2, VERM, "mode 3 (426.7 Hz)"), (4, GREEN, "mode 5 (1053.8 Hz)"),
+                            (6, GRAY, "mode 7 (1960 Hz, not retained)")):
+        w = field(modes[:, k], 1)
+        w = w / np.abs(w).max() * np.sign(w[len(w) // 2] or 1)
+        ax.plot(x, w, color=color, lw=1.2, ls="--" if k == 6 else "-", label=label)
+    ax.set_xlabel("Position (mm)")
+    ax.set_ylabel("Transverse displacement (normalized)")
+    ax.set_title("(b) Retained modes and mode 7", loc="left", fontsize=8)
+    ax.legend(frameon=False, fontsize=6.5, loc="lower center", ncol=2, bbox_to_anchor=(0.5, -0.55))
+    ax.grid(True, color=GRID, lw=0.5)
+
+    for row, (key, title) in enumerate((("mode7_dir", "(c) Direction added by mode 7"), ("dual7", "(d) Seventh dual (static rule)"))):
+        ax = fig.add_subplot(grid[1 + row, 1])
+        vec = g[key]
+        ux, uy = field(vec, 0), field(vec, 1)
+        scale = max(np.abs(ux).max(), np.abs(uy).max())
+        ax.plot(x, uy / scale, color=INK, lw=1.2, label="transverse")
+        ax.plot(x, ux / scale, color=ORANGE, lw=1.2, label="axial")
+        ax.set_title(title, loc="left", fontsize=8)
+        ax.set_ylim(-1.15, 1.15)
+        ax.grid(True, color=GRID, lw=0.5)
+        if row == 0:
+            ax.legend(frameon=False, fontsize=6.5, ncol=2, loc="upper right")
+        else:
+            ax.set_xlabel("Position (mm)")
+    fig.savefig(FIG / "fig_beam_modes.pdf", bbox_inches="tight")
+    fig.savefig(FIG / "fig_beam_modes.png", bbox_inches="tight")
+
+
 if __name__ == "__main__":
     FIG.mkdir(parents=True, exist_ok=True)
-    fig1()
-    fig2()
-    fig3()
-    print("figures written to", FIG)
+    chosen = sys.argv[1:] or ["fig1", "fig2", "fig3", "fig4"]
+    for name in chosen:
+        globals()[name]()
+    print("figures written to", FIG, chosen)
