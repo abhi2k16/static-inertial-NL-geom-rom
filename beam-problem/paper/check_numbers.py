@@ -38,9 +38,22 @@ hs = J(RES / "stage3" / "m2_hybrid_static.json")
 h1_eigs = [float(x) for x in re.findall(r'"min_mass_eigenvalue": ([0-9.e+-]+)', (RES / "stage1" / "h1.json").read_text())]
 hy = J(RES / "stage3" / "m2_hybrid.json")
 pscore = J(PANEL / "fresh" / "score.json")
+sev = J(RES / "diagnosis" / "seventh_dual.json")
+recA = J(RES / "prospective" / "predictions" / "A_record.json")
+recB = J(RES / "prospective" / "predictions" / "B_record.json")
+rep = J(RES / "stage2_replay" / "replay.json")["replays"]
+h1 = J(RES / "stage1" / "h1.json")
+stc = J(RES / "stage1" / "static_check.json")
 pA = J(PANEL / "models" / "armA_model.json")
 
 rule = ev["rule"]["3.0"]
+bsteps = recB["cutoffs"]["3.0"]["steps"]
+b_pre = bsteps[0]["cost_h"] * 3600
+b_purchase = J(RES / "stage2_replay" / "replay.json")["purchase_cpu_s"]["P4"]
+b_off = recB["cutoffs"]["3.0"]["cost_s"]["offline"]
+r30 = rep["3.0"]["rule_steps"]
+h1_red = max(h1["rows"][r]["S0"]["mean_abs_frequency_pct"] - h1["rows"][r]["S0+I"]["mean_abs_frequency_pct"] for r in h1["h1_releases"])
+stc_worst = [c["worst_own_pct_T1_T6"] for c in stc]
 d = ev["decision"]["checks"]
 fresh = sc["releases"]
 med = lambda xs: sorted(xs)[len(xs) // 2] if len(xs) % 2 else 0.5 * (sorted(xs)[len(xs) // 2 - 1] + sorted(xs)[len(xs) // 2])
@@ -85,6 +98,37 @@ C = [
     ("M2 samples, small / large budget", [m2["construction"][b]["force_evaluations"] for b in ("small", "large")], "(420; 840", None),
     ("static-rule six-dual span vs archived (deg)", max(rob["original"]["six_dual_span_vs_saved_deg"]), "to within $2\\times10^{-6}$ degrees", None),
     ("S0+I smallest mass eigenvalue - 1, development runs", min(h1_eigs) - 1, "at least 1 to within $10^{-9}$", None),
+    # Phase 3: seventh dual geometry (results/diagnosis/seventh_dual.json)
+    ("mode-7 direction transverse mass share (%)", 100 * sev["mode7_added_direction"]["mass_share_axial_transverse_rotation"][1], "(74\\% of", 0),
+    ("mode-7 direction axial mass share (%)", 100 * sev["mode7_added_direction"]["mass_share_axial_transverse_rotation"][0], "19\\% axial", 0),
+    ("mode-7 direction Rayleigh (kHz)", sev["mode7_added_direction"]["rayleigh_khz"], "about 44.7~kHz", 1),
+    ("seventh dual axial share (%)", 100 * sev["seventh_dual"]["mass_share_axial_transverse_rotation"][0], "It is 97\\% axial", 0),
+    ("seventh dual Rayleigh (kHz)", sev["seventh_dual"]["rayleigh_khz"], "about\n101~kHz", 0),
+    ("cosine between the two directions", sev["cosine_between"], "mode-7 direction is 0.44", 2),
+    # Phase 3: cost components (Table costsplit)
+    ("Arm A offline (CPU-s)", recA["cost_s"]["offline"], "validation states, & 29.8", 1),
+    ("Arm A predictions (CPU-s)", recA["cost_s"]["per_prediction_total_seed1"], "16 releases & 522.6 &", 1),
+    ("Arm A total (CPU-s)", recA["cost_s"]["total_charged"], "Total & 552.4", 1),
+    ("Arm B base (CPU-s)", recB["base_cpu_s"], "fits) & 3.0", 1),
+    ("Arm B rollouts (CPU-s)", b_pre - recB["base_cpu_s"], "candidate & 314.6", 1),
+    ("Arm B purchase P4 (CPU-s)", b_purchase, "release) & 409.0", 1),
+    ("Arm B refit (CPU-s)", b_off - b_pre - b_purchase, "correction & 1.1", 1),
+    ("Arm B offline (CPU-s)", b_off, "Offline total & 727.7", 1),
+    ("Arm B predictions (CPU-s)", recB["cutoffs"]["3.0"]["cost_s"]["per_prediction_total"], "16 releases & 193.7", 1),
+    ("Arm B total (CPU-s)", recB["cutoffs"]["3.0"]["cost_s"]["total_charged"], "Total & 921.5", 1),
+    # Phase 3: Appendix A
+    ("replay: R4 before purchase, max (%)", max(r30[0]["r4_diagnostic"].values()), "R4 was 0.70\\%", 2),
+    ("replay: worst error before purchase (%)", max(r30[0]["guarded_worst"].values()), "worst error was 2.34\\%", 2),
+    ("replay: R4 after P4, max (%)", max(r30[1]["r4_diagnostic"].values()), "it was 2.40\\%", 2),
+    ("replay: worst error after P4 (%)", max(r30[1]["guarded_worst"].values()), "0.196\\%.", 3),
+    ("replay: S0+I releases below 1%", r30[0]["below_1pct"], "on only one of the seven", None),
+    ("dev amended H3, cutoff 3.0", rep["3.0"]["amended_h3_spearman"], "replay it was 0.93", 2),
+    ("dev amended H3, cutoff 2.0", rep["2.0"]["amended_h3_spearman"], "and 0.92", 2),
+    ("dev amended H3 pairs", rep["3.0"]["pairs"], "over 13 pairs", None),
+    ("H1 releases improved", len(h1["improved"]), "It did so on all six", None),
+    ("H1 largest frequency-error reduction (points)", h1_red, "at most 0.0025 percentage", 4),
+    ("static refinement worst, min (%)", min(stc_worst), "between 2.33\\%", 2),
+    ("static refinement worst, max (%)", max(stc_worst), "and 2.40\\%", 2),
     # Diagnosis
     ("field outside M2 basis (E5, E8)", [e58[c]["fe_outside_m2_basis_rel"] for c in ("E5", "E8")], "about $5\\times10^{-5}$", None),
     ("Table 2: 550 samples E5", sweep["control_550"]["E5"]["own_peak_median"][2], "550 samples & 1.06", 2),
@@ -164,6 +208,9 @@ EXACT = {
     "panel Arm A chosen duals": 20,
     "panel Arm B releases": 11,
     "M2 samples, small / large budget": [420, 840],
+    "replay: S0+I releases below 1%": 1,
+    "dev amended H3 pairs": 13,
+    "H1 releases improved": 6,
 }
 APPROX = {  # value only needs to be close to the stated round figure
     "field outside M2 basis (E5, E8)": lambda v: all(4e-5 <= x <= 6e-5 for x in v),
@@ -175,8 +222,6 @@ APPROX = {  # value only needs to be close to the stated round figure
 # Numbers whose only source is the run sheet (checked against its text)
 RUNSHEET_ONLY = [
     ("52-66% of the E5/E8 mode-5 error energy near 2f3+f1", "52-66%"),
-    ("added direction 74% transverse by mass", "74% transverse"),
-    ("Rayleigh frequency about 44.7 kHz", "44.7 kHz"),
 ]
 
 fails = 0
@@ -197,6 +242,64 @@ for label, value, printed, nd in C:
     fails += status != "ok"
     print(f"{label[:66]:66s} {shown[:16]:>16s}  {printed[:40]}  [{status}]")
 
+# Appendix A.1 numbers quoted from the frozen rule.md Section 7 (hashed in rule.sha256)
+RULE = (HERE.parent / "rule.md").read_text(encoding="utf-8")
+print("\nAppendix A.1 numbers against rule.md Section 7:")
+for src, tex in (("underestimates by 1.7-7.1", "factors of 1.7--7.1"), ("R4 0.28-0.70%, true 0.84-2.34%", "0.28--0.70\\% against 0.84--2.34\\%"),
+                 ("overestimates by 1.5-10", "factors of 1.5--10"), ("R4 0.77-2.76%, true 0.09-0.83%", "0.77--2.76\\% against\n0.09--0.83\\%"),
+                 ("R4 19.7% against 21.5%", "19.7\\% against 21.5\\%"), ("runs from 0.1 to 7.1", "from 0.1 to 7.1")):
+    ok = src in RULE and tex in TEX
+    fails += not ok
+    print(f"  {src:45s} [{'ok' if ok else 'PROBLEM'}]")
+
+# Freeze hashes quoted in Appendix A
+for f, prefix in (("protocol.sha256", "4387f9ca"), ("rule.sha256", "c8c755b9")):
+    ok = (HERE.parent / f).read_text().startswith(prefix) and f"\\texttt{{{prefix}\\ldots}}" in TEX
+    fails += not ok
+    print(f"  hash {f:40s} [{'ok' if ok else 'PROBLEM'}]")
+
+# Release tables (Appendix B) against the frozen protocol files
+def md_rows(path):
+    rows = {}
+    for line in (HERE.parent / path).read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        for k in range(0, len(cells) - 3, 4):
+            if re.fullmatch(r"[EPF]\d+", cells[k]):
+                rows[cells[k]] = cells[k + 1:k + 4]
+    return rows
+
+def tex_rows():
+    rows = {}
+    for line in TEX.splitlines():
+        cells = [c.strip() for c in line.replace("\\\\", "").split("&")]
+        for k in range(len(cells)):
+            if re.fullmatch(r"[EPF]\d+", cells[k]) and k + 3 < len(cells) + 1 and k + 3 <= len(cells) - 0:
+                rows[cells[k]] = [cells[k + 1], cells[k + 2].replace("$", ""), cells[k + 3] if k + 3 < len(cells) else ""]
+    return rows
+
+def norm_shares(x):
+    return "/".join(f"{float(v):.2f}" for v in re.split(r"[,/]\s*", x))
+
+ref = {**md_rows("protocol.md"), **md_rows("stage1_rules.md")}
+fresh_md = {}
+for line in (HERE.parent / "protocol_prospective.md").read_text(encoding="utf-8").splitlines():
+    c = [x.strip() for x in line.strip().strip("|").split("|")]
+    if len(c) >= 4 and re.fullmatch(r"F\d+", c[0]):
+        fresh_md[c[0]] = c[1:4]
+tr = tex_rows()
+bad = []
+for name, (sh, sg, lv) in ref.items():
+    t = tr.get(name)
+    if not t or norm_shares(sh) != norm_shares(t[0]) or sg != t[1] or float(lv) != float(t[2]):
+        bad.append(name)
+for name, (sh, sg, lv) in fresh_md.items():
+    t = tr.get(name)
+    lv0 = lv.split("+")[0].strip()
+    if not t or norm_shares(sh) != norm_shares(t[0]) or sg != t[1] or float(lv0) != float(t[2]):
+        bad.append(name)
+fails += bool(bad) or len(ref) != 28 or len(fresh_md) != 16
+print(f"\nRelease tables: {len(ref)} E/P and {len(fresh_md)} F rows compared with the protocol files; mismatches: {bad or 'none'}")
+
 rs = RUNSHEET.read_text(encoding="utf-8")
 print("\nRun-sheet-only numbers (no results file):")
 for label, text in RUNSHEET_ONLY:
@@ -204,5 +307,5 @@ for label, text in RUNSHEET_ONLY:
     fails += not ok
     print(f"  {label:60s} [{'in run sheet' if ok else 'NOT FOUND'}]")
 
-print(f"\n{len(C)} result checks, {len(RUNSHEET_ONLY)} run-sheet checks, {fails} problems")
+print(f"\n{len(C)} result checks, {len(RUNSHEET_ONLY)} run-sheet checks, frozen-text, hash and release-table checks; {fails} problems")
 sys.exit(1 if fails else 0)
