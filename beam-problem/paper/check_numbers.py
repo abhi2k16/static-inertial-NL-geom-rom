@@ -35,6 +35,7 @@ ef = {c: {(r["span"], r["force"]): r for r in J(RES / "diagnosis" / f"exact_forc
 rob = J(RES / "diagnosis" / "robustness_duals.json")
 e58 = J(RES / "diagnosis" / "e5_e8.json")
 hs = J(RES / "stage3" / "m2_hybrid_static.json")
+h1_eigs = [float(x) for x in re.findall(r'"min_mass_eigenvalue": ([0-9.e+-]+)', (RES / "stage1" / "h1.json").read_text())]
 hy = J(RES / "stage3" / "m2_hybrid.json")
 pscore = J(PANEL / "fresh" / "score.json")
 pA = J(PANEL / "models" / "armA_model.json")
@@ -80,6 +81,10 @@ C = [
     ("hybrid (projected labels): releases where M2 better in worst mode", sum(max(v["hybrid_median"]) > max(v["m2_median"]) for v in hy["table"].values()), "every release became worse", None),
     ("hybrid (static labels) P4 mode 3, M2 (%)", min(hs["p4_gate"][s]["m2"][1] for s in hs["p4_gate"]), "0.13\\%", 2),
     ("hybrid (static labels) P4 mode 3, corrected (%)", hs["p4_gate"]["1"]["corrected"][1], "1.45\\%", 2),
+    # Methods (Section 3)
+    ("M2 samples, small / large budget", [m2["construction"][b]["force_evaluations"] for b in ("small", "large")], "(420; 840", None),
+    ("static-rule six-dual span vs archived (deg)", max(rob["original"]["six_dual_span_vs_saved_deg"]), "to within $2\\times10^{-6}$ degrees", None),
+    ("S0+I smallest mass eigenvalue - 1, development runs", min(h1_eigs) - 1, "at least 1 to within $10^{-9}$", None),
     # Diagnosis
     ("field outside M2 basis (E5, E8)", [e58[c]["fe_outside_m2_basis_rel"] for c in ("E5", "E8")], "about $5\\times10^{-5}$", None),
     ("Table 2: 550 samples E5", sweep["control_550"]["E5"]["own_peak_median"][2], "550 samples & 1.06", 2),
@@ -158,10 +163,13 @@ EXACT = {
     "panel Arm A releases": 0,
     "panel Arm A chosen duals": 20,
     "panel Arm B releases": 11,
+    "M2 samples, small / large budget": [420, 840],
 }
 APPROX = {  # value only needs to be close to the stated round figure
     "field outside M2 basis (E5, E8)": lambda v: all(4e-5 <= x <= 6e-5 for x in v),
     "added singular values (x1e-6)": lambda v: 1.5 <= v <= 2.5,
+    "static-rule six-dual span vs archived (deg)": lambda v: v < 2e-6,
+    "S0+I smallest mass eigenvalue - 1, development runs": lambda v: v >= -1e-9,
 }
 
 # Numbers whose only source is the run sheet (checked against its text)
