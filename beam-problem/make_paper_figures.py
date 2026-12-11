@@ -142,7 +142,7 @@ def fig4():
         return out[comp::3]
 
     fig = plt.figure(figsize=(7.0, 4.6))
-    grid = fig.add_gridspec(3, 2, height_ratios=(0.55, 1, 1), hspace=0.75, wspace=0.25)
+    grid = fig.add_gridspec(3, 2, height_ratios=(0.4, 1, 1), hspace=0.6, wspace=0.25)
     ax = fig.add_subplot(grid[0, :])
     ax.plot([0, x[-1]], [0, 0], color=INK, lw=3)
     for x0, sgn in ((0, -1), (x[-1], 1)):
@@ -165,7 +165,7 @@ def fig4():
     ax.set_xlabel("Position (mm)")
     ax.set_ylabel("Transverse displacement (normalized)")
     ax.set_title("(b) Retained modes and mode 7", loc="left", fontsize=8)
-    ax.legend(frameon=False, fontsize=6.5, loc="lower center", ncol=2, bbox_to_anchor=(0.5, -0.55))
+    ax.legend(frameon=False, fontsize=6.5, loc="upper center", ncol=2, bbox_to_anchor=(0.5, -0.17))
     ax.grid(True, color=GRID, lw=0.5)
 
     for row, (key, title) in enumerate((("mode7_dir", "(c) Direction added by mode 7"), ("dual7", "(d) Seventh dual (static rule)"))):
@@ -178,10 +178,9 @@ def fig4():
         ax.set_title(title, loc="left", fontsize=8)
         ax.set_ylim(-1.15, 1.15)
         ax.grid(True, color=GRID, lw=0.5)
-        if row == 0:
-            ax.legend(frameon=False, fontsize=6.5, ncol=2, loc="upper right")
-        else:
+        if row == 1:
             ax.set_xlabel("Position (mm)")
+            ax.legend(frameon=False, fontsize=6.5, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.42))
     fig.savefig(FIG / "fig_beam_modes.pdf", bbox_inches="tight")
     fig.savefig(FIG / "fig_beam_modes.png", bbox_inches="tight")
 
