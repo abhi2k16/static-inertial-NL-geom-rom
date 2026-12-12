@@ -26,11 +26,17 @@ SOURCES += sorted((SRP / "reports").glob("Structural ROM*.md")) + [SRP / "report
 SOURCES += [SRP / "goal-oriented-adaptive-structural-roms" / f for f in ("protocol.md", "stage0_report.md")]
 SOURCES += [SRP / "training-design-modal-mixture-transfer" / f for f in ("protocol.md", "headroom_rule.md", "interp_check_rule.md",
                                                                          "interp_check_report.md", "deviations.md", "cost_estimate.md")]
+SOURCES.append(SITA / "panel-problem/results/panel/fresh2/reference/gate_R20_k4_k5.json")
 CORPUS = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in SOURCES)
 CORPUS = CORPUS.replace("−", "-").replace("×", "x").replace("µ", "u")
 
 # Report form -> source forms, for numbers rounded or re-expressed in writing the report (reviewed one by one; reason given)
-EQUIVALENT = {}
+EQUIVALENT = {
+    "29.5": ["0.295"],
+    "0.0014": ["0.0013931896988017263"],
+    "0.0033": ["0.003274390806648573"],
+    "0.1410": ["0.1410308191887074"],
+}
 # Numbers that are not data (dates, section and figure numbers, years, counts written in words elsewhere, unit definitions)
 IGNORE = {"2026", "2023", "2004", "24", "27", "29", "30", "03", "04", "06", "07", "08", "09", "10", "11", "12", "100", "99"}
 

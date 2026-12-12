@@ -2,7 +2,7 @@
 
     python make_figures.py
 
-timeline.pdf        study chronology, 24 November - 11 December 2026, colored by status
+timeline.pdf        study chronology, 24 November - 12 December 2026, colored by status
 panel_results.pdf   panel transfer test: (a) frozen arms per release; (b) exploratory enriched condensed models
 
 Colors: reference categorical slots 1-4 (adjacent bars only; every bar is also labeled in text) and the reference
@@ -26,7 +26,7 @@ RAMP = {40: "#9dc8f7", 48: "#519ced", 56: "#2370cd", 64: "#0e3d7e"}
 plt.rcParams.update({"font.size": 7.5, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": INK, "ytick.color": INK,
                      "axes.spines.top": False, "axes.spines.right": False, "savefig.dpi": 300})
 
-# (group, label, first day, last day, status); days inclusive; status "frozen" = protocol frozen, not run
+# (group, label, first day, last day, status); days inclusive
 STUDIES = [
     ("Earlier", "E1 Four-ROM feasibility comparison (He et al. beam)", "2026-11-24", "2026-11-27", "exploratory"),
     ("Earlier", "E2 Mixture benchmark: reference gates (Stage 0)", "2026-11-29", "2026-11-29", "verification"),
@@ -48,7 +48,7 @@ STUDIES = [
     ("Panel", "P2 Rule port and condensed models (development)", "2026-12-10", "2026-12-10", "development"),
     ("Panel", "P3 Transfer test (R1-R16), with amendment 1", "2026-12-10", "2026-12-11", "confirmatory"),
     ("Panel", "P4 Span diagnosis, enrichment, rule v2", "2026-12-11", "2026-12-11", "exploratory"),
-    ("Panel", "P5 Second protocol (R17-R32): frozen, not run", "2026-12-11", "2026-12-11", "frozen"),
+    ("Panel", "P5 Second protocol (R17-R32): paused, unscored", "2026-12-11", "2026-12-12", "paused"),
 ]
 
 
@@ -60,7 +60,7 @@ def timeline():
     for i, (group, label, a, b, status) in enumerate(STUDIES):
         y = n - 1 - i
         x0, w = days(a), days(b) - days(a) + 1
-        if status == "frozen":
+        if status == "paused":
             ax.barh(y, w, left=x0, height=0.62, color="white", edgecolor=MUTED, hatch="////", lw=0.8)
         else:
             ax.barh(y, w, left=x0, height=0.62, color=STATUS[status], edgecolor="white", lw=2)
@@ -68,10 +68,10 @@ def timeline():
     for y_sep in (n - 9.5, n - 16.5):
         ax.axhline(y_sep, color=GRID, lw=0.8)
     for y, g in ((n - 4.5, "Earlier studies"), (n - 12.5, "Flat beam"), (n - 18.5, "Panel")):
-        ax.text(19.2, y, g, rotation=-90, ha="center", va="center", fontsize=7, color=MUTED)
-    ticks = list(range(0, 18, 1))
+        ax.text(20.2, y, g, rotation=-90, ha="center", va="center", fontsize=7, color=MUTED)
+    ticks = list(range(0, 19, 1))
     ax.set_xticks([t + 0.5 for t in ticks], [(day0 + dt.timedelta(t)).strftime("%d\n%b") for t in ticks], fontsize=6)
-    ax.set_xlim(0, 18.5)
+    ax.set_xlim(0, 19.5)
     ax.set_ylim(-0.7, n - 0.3)
     ax.set_yticks([])
     ax.spines["left"].set_visible(False)
@@ -79,7 +79,7 @@ def timeline():
     ax.set_axisbelow(True)
     handles = [plt.Rectangle((0, 0), 1, 1, color=STATUS[k]) for k in STATUS]
     handles.append(plt.Rectangle((0, 0), 1, 1, facecolor="white", edgecolor=MUTED, hatch="////"))
-    ax.legend(handles, ["verification", "development", "confirmatory", "exploratory", "frozen, not run"], frameon=False, ncol=5,
+    ax.legend(handles, ["verification", "development", "confirmatory", "exploratory", "paused, unscored"], frameon=False, ncol=5,
               fontsize=6.5, loc="upper center", bbox_to_anchor=(0.2, -0.09))
     fig.subplots_adjust(left=0.47, right=0.97, top=0.98, bottom=0.12)
     fig.savefig(FIG / "timeline.pdf")
