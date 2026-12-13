@@ -7,6 +7,7 @@ value rounded to those decimals equals the printed number AND the printed text o
 run sheet (docs/run_sheet.md) are checked against its text and listed separately. Exit code 1 if any check fails.
 """
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -58,6 +59,15 @@ freq = e58["modal_frequencies_hz"]
 rob_angle = max(rob[k]["angle_7th_deg"][0] for k in ("polished", "steps5", "steps20"))
 crossed = {k: len(v["crossed_below_tol"]) for k, v in rule["steps"][0]["candidates"].items()}
 full_cov = sorted(k for k, v in rule["steps"][0]["candidates"].items() if v["predicted_gain"] == 16)
+
+imp = J(RES / "posthoc" / "implicit.json")["arms"]
+tol = J(RES / "posthoc" / "tolerance.json")
+hyl = J(RES / "posthoc" / "hybrid.json")
+cov = J(RES / "posthoc" / "coverage.json")
+rows = [v for s in hyl["seeds"].values() for v in s.values()]
+nm = "Newmark 3.90625 us"
+without5 = cov["replays"]["F | without the mode-5 candidates | cutoff 3.0"]
+terms = lambda n, low: sum(math.comb(n + d - 1, d) for d in range(low, 4))
 
 # (label, value, printed text, decimals); decimals None = exact (int/str)
 C = [
@@ -172,6 +182,24 @@ C = [
     ("sensitivity cutoff 2.0", dec["sensitivity"]["B_cut2.0"], "cutoff 2.0 (bought P5): 15/16", None),
     ("A chose seven duals", dec["A_chosen_duals"], "Arm A again selected seven duals", None),
     ("weak modes, failures, resolution flags (A, B)", [dec["failures"], dec["resolution_flags"], dec["counts_against_k4"]], "no classification changed", None),
+    # Post hoc checks (results/posthoc)
+    ("hybrid labels over FE acceleration, max (%)", 100 * max(max(v["label_over_a"]) for v in rows), "below 0.42\\%", None),
+    ("hybrid labels: power above 3 kHz below 0.001%", max(max(v["label_power_above_3kHz"]) for v in rows), "less than 0.001\\%", None),
+    ("hybrid labels: unfitted fraction at most 2.5%", max(max(v["unfitted_fraction"]) for v in rows), "within 2.5\\%", None),
+    ("serial DOP853, static model (CPU-s)", imp["A"]["summary"]["DOP853"]["cpu_s_per_prediction"], "were 16.9", 1),
+    ("serial DOP853, trajectory model (CPU-s)", imp["B"]["summary"]["DOP853"]["cpu_s_per_prediction"], "and 7.0~CPU-s", 1),
+    ("Newmark static model (CPU-s)", imp["A"]["summary"][nm]["cpu_s_per_prediction"], "model 1.7~CPU-s", 1),
+    ("Newmark static model passes", imp["A"]["summary"][nm]["passes"], "kept 16 of 16 releases", None),
+    ("Newmark static model vs frozen (%)", imp["A"]["summary"][nm]["max_vs_sealed_pct"], "within 0.08\\%", 2),
+    ("trajectory model rtol 1e-6 (CPU-s)", tol["1e-06"]["cpu_s_per_prediction"], "cost 3.2~CPU-s", 1),
+    ("trajectory model rtol 1e-6 passes", tol["1e-06"]["passes"], "with 15 of 16 releases", None),
+    ("trajectory model rtol 1e-6 vs frozen (%)", tol["1e-06"]["max_vs_sealed_pct"], "within 0.14\\%", 2),
+    ("F2 reach with P4", max(cov["F2_reach_by_coordinate"]["P4"].values()), "reach was 1.90", 2),
+    ("F2 reach with P5", max(cov["F2_reach_by_coordinate"]["P5"].values()), "(reach 1.72)", 2),
+    ("F2 q1 reach below 0.01", cov["F2_reach_by_coordinate"]["P4"]["q1"], "was below 0.01", None),
+    ("without mode-5 candidates: targets covered", without5["covered_by_step"][-1], "covered 8 of 16 targets", None),
+    ("static force terms, M = 3, 6, 10", [terms(3 * m, 2) for m in (3, 6, 10)], "210, 1311 and 5425", None),
+    ("correction terms, M = 3, 6, 10", [terms(2 * m, 1) for m in (3, 6, 10)], "83, 454 and 1770", None),
 ]
 
 # Expected values for exact (non-rounded) checks
@@ -198,8 +226,17 @@ EXACT = {
     "replay: S0+I releases below 1%": 1,
     "dev amended H3 pairs": 13,
     "H1 releases improved": 6,
+    "Newmark static model passes": 16,
+    "trajectory model rtol 1e-6 passes": 15,
+    "without mode-5 candidates: targets covered": 8,
+    "static force terms, M = 3, 6, 10": [210, 1311, 5425],
+    "correction terms, M = 3, 6, 10": [83, 454, 1770],
 }
 APPROX = {  # value only needs to be close to the stated round figure
+    "hybrid labels: power above 3 kHz below 0.001%": lambda v: v < 1e-5,
+    "hybrid labels: unfitted fraction at most 2.5%": lambda v: v <= 0.025,
+    "F2 q1 reach below 0.01": lambda v: v < 0.01,
+    "hybrid labels over FE acceleration, max (%)": lambda v: v < 0.42,
     "field outside M2 basis (E5, E8)": lambda v: all(4e-5 <= x <= 6e-5 for x in v),
     "added singular values (x1e-6)": lambda v: 1.5 <= v <= 2.5,
     "static-rule six-dual span vs archived (deg)": lambda v: v < 2e-6,
