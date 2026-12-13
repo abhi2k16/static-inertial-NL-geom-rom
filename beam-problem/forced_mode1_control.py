@@ -1,8 +1,20 @@
-"""Paired-force and exact Galerkin controls for the aligned beam pilot."""
+"""Paired-force and exact Galerkin controls for the aligned beam pilot.
+
+Run once per load with `python forced_mode1_control.py aligned_half` or
+`python forced_mode1_control.py aligned`. The 256-step FE and fitted histories
+come from forced_pilot.py. Finer FE references and fitted histories are rerun.
+The stable expression for axial extension avoids cancellation under projection.
+NPZ arrays are mass-normalized mode-1 displacements at uniform drive phases,
+including the initial state and the end of cycle 160.
+"""
 import argparse
 import json
 import forced_pilot as P
 import numpy as np
+
+
+def internal(x):
+    return P.beam_force(x, stable_extension=True)
 
 
 def paired(q, b, op, fit):
@@ -17,9 +29,9 @@ def paired(q, b, op, fit):
         mirrored = sign * u
         y = mproj @ mirrored
         defect = mirrored - b @ y
-        base = phi @ P.beam_force(u)
-        physical = phi @ P.beam_force(mirrored)
-        projected = phi @ P.beam_force(b @ y)
+        base = phi @ internal(u)
+        physical = phi @ internal(mirrored)
+        projected = phi @ internal(b @ y)
         rows.append([base, physical, projected, direction @ fit(x), direction @ fit(y),
                      np.sqrt((defect @ op.M @ defect)/(u @ op.M @ u))])
     arr = np.array(rows)
@@ -55,7 +67,7 @@ def main():
     b = basis["b"]
     _, poly, kr, _, _ = P.D.fit(op, b, basis["r"], 1)
     fit = lambda q: kr @ q + poly(q)
-    exact = lambda q: b.T @ P.beam_force(b @ q)
+    exact = lambda q: b.T @ internal(b @ q)
     proj = op.M @ op.phi
     spec = json.loads((P.OUT/"summary.json").read_text())["cases"][case]
     frequency = spec["drive_hz"]
@@ -69,7 +81,7 @@ def main():
             archive = np.load(P.OUT / (case+".npz"))
             fe, fitted = archive["fe"][:, 0], archive["rom"][:, 0]
         else:
-            fe = P.integrate(op.M, op.C, op.K, P.beam_force, load, proj[:, :1], frequency, steps)[:, 0]
+            fe = P.integrate(op.M, op.C, op.K, internal, load, proj[:, :1], frequency, steps)[:, 0]
             fitted = P.integrate(*reduced, fit, b.T @ load, b.T @ proj[:, :1], frequency, steps)[:, 0]
         row = {"exact": score(exact_q, fe, steps), "fitted": score(fitted, fe, steps),
                "paired": paired(coords[-10*steps-1:-1:steps//32], b, op, fit)}

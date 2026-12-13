@@ -19,7 +19,7 @@ CYCLES = 160
 
 
 @njit
-def beam_force(x):
+def beam_force(x, stable_extension=False):
     """Straight mesh specialization of Beam2DCorotational.internal_force."""
     u = np.zeros(len(x) + 6)
     u[3:-3] = x
@@ -33,7 +33,11 @@ def beam_force(x):
         a, b = u[j+2] - angle, u[j+5] - angle
         left = F.YOUNG * F.INERTIA / le * (4*a + 2*b)
         right = F.YOUNG * F.INERTIA / le * (2*a + 4*b)
-        axial = F.YOUNG * F.AREA * (length-le) / le
+        extension = length-le
+        if stable_extension:
+            du = u[j+3] - u[j]
+            extension = (du*(2*le+du) + dy*dy)/(length+le)
+        axial = F.YOUNG * F.AREA * extension / le
         shear = (left+right) / length
         fx = (dx*axial + dy*shear) / length
         fy = (dy*axial - dx*shear) / length
