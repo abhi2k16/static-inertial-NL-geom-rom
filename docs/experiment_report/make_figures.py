@@ -78,8 +78,7 @@ def timeline():
     ax.grid(True, axis="x", color=GRID, lw=0.4)
     ax.set_axisbelow(True)
     handles = [plt.Rectangle((0, 0), 1, 1, color=STATUS[k]) for k in STATUS]
-    handles.append(plt.Rectangle((0, 0), 1, 1, facecolor="white", edgecolor=MUTED, hatch="////"))
-    ax.legend(handles, ["verification", "development", "confirmatory", "exploratory", "paused, unscored"], frameon=False, ncol=5,
+    ax.legend(handles, ["verification", "development", "confirmatory", "exploratory"], frameon=False, ncol=4,
               fontsize=6.5, loc="upper center", bbox_to_anchor=(0.2, -0.09))
     fig.subplots_adjust(left=0.47, right=0.97, top=0.98, bottom=0.12)
     fig.savefig(FIG / "timeline.pdf")
