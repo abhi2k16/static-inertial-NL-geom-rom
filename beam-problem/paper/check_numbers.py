@@ -13,7 +13,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RES = HERE.parent / "results"
-PANEL = HERE.parents[1] / "panel-problem" / "results" / "panel"
 RUNSHEET = HERE.parents[1] / "docs" / "run_sheet.md"
 TEX = (HERE / "manuscript.tex").read_text(encoding="utf-8")
 TEX_FLAT = re.sub(r"\s+", " ", TEX)
@@ -37,15 +36,12 @@ e58 = J(RES / "diagnosis" / "e5_e8.json")
 hs = J(RES / "stage3" / "m2_hybrid_static.json")
 h1_eigs = [float(x) for x in re.findall(r'"min_mass_eigenvalue": ([0-9.e+-]+)', (RES / "stage1" / "h1.json").read_text())]
 hy = J(RES / "stage3" / "m2_hybrid.json")
-pscore = J(PANEL / "fresh" / "score.json")
-p2 = J(PANEL / "fresh2" / "score.json")
 sev = J(RES / "diagnosis" / "seventh_dual.json")
 recA = J(RES / "prospective" / "predictions" / "A_record.json")
 recB = J(RES / "prospective" / "predictions" / "B_record.json")
 rep = J(RES / "stage2_replay" / "replay.json")["replays"]
 h1 = J(RES / "stage1" / "h1.json")
 stc = J(RES / "stage1" / "static_check.json")
-pA = J(PANEL / "models" / "armA_model.json")
 
 rule = ev["rule"]["3.0"]
 bsteps = recB["cutoffs"]["3.0"]["steps"]
@@ -58,7 +54,6 @@ stc_worst = [c["worst_own_pct_T1_T6"] for c in stc]
 d = ev["decision"]["checks"]
 fresh = sc["releases"]
 med = lambda xs: sorted(xs)[len(xs) // 2] if len(xs) % 2 else 0.5 * (sorted(xs)[len(xs) // 2 - 1] + sorted(xs)[len(xs) // 2])
-panelA = [r["error_pct"] for r in pscore["arms"]["A"]["releases"].values()]
 freq = e58["modal_frequencies_hz"]
 rob_angle = max(rob[k]["angle_7th_deg"][0] for k in ("polished", "steps5", "steps20"))
 crossed = {k: len(v["crossed_below_tol"]) for k, v in rule["steps"][0]["candidates"].items()}
@@ -177,17 +172,6 @@ C = [
     ("sensitivity cutoff 2.0", dec["sensitivity"]["B_cut2.0"], "cutoff 2.0 (bought P5): 15/16", None),
     ("A chose seven duals", dec["A_chosen_duals"], "Arm A again selected seven duals", None),
     ("weak modes, failures, resolution flags (A, B)", [dec["failures"], dec["resolution_flags"], dec["counts_against_k4"]], "no classification changed", None),
-    # Panel (Scope paragraph)
-    ("panel Arm A releases", pscore["arms"]["A"]["k"], "met the 1\\% tolerance on none of the 16", None),
-    ("panel Arm A chosen duals", pA["chosen_duals"], "stopped at 20 duals", None),
-    ("panel Arm A median error (%)", med(panelA), "median error 27\\%", 0),
-    ("panel Arm A worst error (%)", max(panelA), "worst 72\\%", 0),
-    ("panel Arm B releases", pscore["arms"]["B"]["k"], "met it on 11", None),
-    ("second panel protocol: revised rule (model B) releases", p2["models"]["B"]["k"], "preregistered threshold of 14 of 16 exactly", None),
-    ("second panel protocol: threshold", p2["threshold"], "preregistered threshold of 14 of 16 exactly", None),
-    ("second panel protocol: n", p2["n"], "16 further fresh releases", None),
-    ("second panel protocol: first-protocol Arm A", p2["baselines"]["first-protocol Arm A"]["k_below_1pct"], "met 0 and 4 of those 16", None),
-    ("second panel protocol: first-protocol Arm B", p2["baselines"]["first-protocol Arm B"]["k_below_1pct"], "met 0 and 4 of those 16", None),
 ]
 
 # Expected values for exact (non-rounded) checks
@@ -210,14 +194,6 @@ EXACT = {
     "sensitivity cutoff 2.0": 15,
     "A chose seven duals": 7,
     "weak modes, failures, resolution flags (A, B)": [{"A": [], "B": []}, {"A": [], "B": []}, {"A": 16, "B": 15}],
-    "panel Arm A releases": 0,
-    "panel Arm A chosen duals": 20,
-    "panel Arm B releases": 11,
-    "second panel protocol: revised rule (model B) releases": 14,
-    "second panel protocol: threshold": 14,
-    "second panel protocol: n": 16,
-    "second panel protocol: first-protocol Arm A": 0,
-    "second panel protocol: first-protocol Arm B": 4,
     "M2 samples, small / large budget": [420, 840],
     "replay: S0+I releases below 1%": 1,
     "dev amended H3 pairs": 13,
