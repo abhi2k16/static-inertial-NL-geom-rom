@@ -1,10 +1,12 @@
-"""Segmented FE references for the third panel protocol (protocol_panel3_draft.md Sections 1, 6 and 9).
+"""Segmented FE references for the third panel protocol (protocol_panel3.md Sections 1, 6 and 9).
 
     python panel3_ref.py segment <case> <k> <j>        fresh3: segment j (0-based) of release <case> at dt = 15.625 us / 2^k
-                                                       (k = 5: four 5 ms segments; k = 6: eight 2.5 ms segments)
+                                                       (k = 5: four 5 ms; k = 6: eight 2.5 ms; k = 7: sixteen 1.25 ms segments)
     python panel3_ref.py join <case> <k>               -> results/panel/fresh3/reference/ref_<case>_k<k>.npz (+ .json)
-    python panel3_ref.py gate                          gate release (preflight3.json) k = 5 vs k = 6 (panel_r4_gate, unchanged)
-    python panel3_ref.py plan [n=5]                    prints the next batch: up to n ready segments (gate k = 6 chain first)
+    python panel3_ref.py gate                          next time-step gate on the gate release (preflight3.json): k = 5 vs k = 6, or,
+                                                       after a k5/k6 failure, k = 6 vs k = 7 (panel_r4_gate, unchanged)
+    python panel3_ref.py plan [n=5]                    prints the next batch: up to n ready segments of the current phase
+                                                       (panel3_score.decide / chains: gate chain first; "stop" prints nothing)
     python panel3_ref.py status                        segments done / running per release
     python panel3_ref.py restartcheck                  pre-freeze check P2: R20 (fresh2) at k = 5, two 1.25 ms segments, against the
                                                        continuous ref_R20_k5 over 0-2.5 ms -> results/panel/panel3_dev/restart/
@@ -31,9 +33,10 @@ from check_batch import build
 from panel_fast import Assembler, factor, _full
 from qualify_mesh import modes, mask_of
 import panel_cases as pc
+from panel3_score import decide, chains
 
 SET = "fresh3"
-SEG_MS = {5: 5.0, 6: 2.5}
+SEG_MS = {5: 5.0, 6: 2.5, 7: 1.25}                                      # 10,240 steps per segment at every level
 WINDOW_MS = 20.0
 
 
@@ -195,21 +198,32 @@ def gate_release():
     return json.loads((ct.OUT / "preflight3.json").read_text())["timestep_check_release"]
 
 
+def gate_records():
+    d, G = pc.set_dir(SET) / "reference", gate_release()
+    f = lambda kc: d / f"gate_{G}_k{kc}_k{kc + 1}.json"
+    return tuple(json.loads(f(kc).read_text()) if f(kc).exists() else None for kc in (5, 6))
+
+
 def gate():
     import freeze_panel3
     import panel_r4_gate
     freeze_panel3.require()
-    return panel_r4_gate.gate(SET, gate_release(), 5, 6)
+    g56, g67 = gate_records()
+    G = gate_release()
+    if g56 is None:
+        return panel_r4_gate.gate(SET, G, 5, 6)
+    if not g56["pass"] and g67 is None:
+        return panel_r4_gate.gate(SET, G, 6, 7)
+    raise SystemExit(f"no gate pending (phase: {decide(g56, g67)['phase']})")
 
 
 def state():
-    """Per (case, k) chain: number of segments done and whether one is running."""
+    """Per (case, k) chain of the current phase: number of segments done and whether one is running."""
     meta = json.loads((pc.set_dir(SET) / "startstates.json").read_text())
-    G = gate_release()
-    chains = [(G, 6)] + [(G, 5)] + [(c, 5) for c in meta["cases"] if c != G]
+    dec = decide(*gate_records())
     d = seg_dir()
     out = []
-    for case, k in chains:
+    for case, k in chains(dec, gate_release(), list(meta["cases"])):
         done = sum(seg_stem(d, case, k, j).with_suffix(".json").exists() for j in range(n_segments(k)))
         running = any(Path(str(seg_stem(d, case, k, j)) + ".started").exists() for j in range(n_segments(k)))
         out.append((case, k, done, running))
@@ -217,12 +231,15 @@ def state():
 
 
 def plan(n=5):
-    ready = [(c, k, done) for c, k, done, running in state() if not running and done < n_segments(k)]
-    for c, k, j in ready[:n]:
+    """Up to n lanes: segments already running occupy lanes; the rest are filled with ready segments in priority order."""
+    st = state()
+    ready = [(c, k, done) for c, k, done, running in st if not running and done < n_segments(k)]
+    for c, k, j in ready[:max(0, n - sum(running for *_, running in st))]:
         print(c, k, j)
 
 
 def status():
+    print("phase:", decide(*gate_records())["phase"])
     for c, k, done, running in state():
         print(f"{c} k{k}: {done}/{n_segments(k)} segments" + (" (running)" if running else ""))
 

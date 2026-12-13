@@ -1,4 +1,4 @@
-"""Arms of the third panel protocol (protocol_panel3_draft.md Sections 2-3): load-aware rule L, universal comparator V96, frozen V;
+"""Arms of the third panel protocol (protocol_panel3.md Sections 2-3): load-aware rule L, universal comparator V96, frozen V;
 own-load metrics and the routes of strategy C. Static and linear FE operations only; never reads a transient reference.
 
     python rule_v3.py smoke                  pre-freeze: L on the R19 footprint (fresh2) -> results/panel/models3_smoke/L_R19_model.*;

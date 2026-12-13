@@ -1,4 +1,4 @@
-"""Manifest and scoring for the third panel protocol (protocol_panel3_draft.md Sections 5, 7 and 7.1). L decides; V, C, V96 are reported.
+"""Manifest and scoring for the third panel protocol (protocol_panel3.md Sections 5, 7 and 7.1). L decides; V, C, V96 are reported.
 
     python panel3_score.py manifest   SHA-256 of every prediction and its record, all models, metrics/routes and the start states
                                       -> results/panel/fresh3/manifest.json (written once, before any reference segment exists)
@@ -26,6 +26,34 @@ GROUPS = {"edge strip": [f"R{i}" for i in range(33, 41)], "narrow near patch": [
 
 def route_of(m_v):
     return "L" if m_v > THRESHOLD_PCT else "V"
+
+
+def decide(g56, g67):
+    """Time-step qualification on the gate release (protocol Section 6). g56, g67: gate records (dict with "pass") or None.
+    Returns the phase that drives the reference scheduler and the qualified reference level (None until qualified)."""
+    if g56 is None:
+        return {"phase": "k5 with gate", "score_k": None}
+    if g56["pass"]:
+        return {"phase": "k5", "score_k": 5}
+    if g67 is None:
+        return {"phase": "k6 fallback with gate", "score_k": None}
+    if g67["pass"]:
+        return {"phase": "k6", "score_k": 6}
+    return {"phase": "stop", "score_k": None}
+
+
+def chains(decision, G, cases):
+    """Reference chains (case, k) to run in this phase, in priority order."""
+    ph = decision["phase"]
+    if ph == "k5 with gate":
+        return [(G, 6), (G, 5)] + [(c, 5) for c in cases if c != G]
+    if ph == "k5":
+        return [(G, 5)] + [(c, 5) for c in cases if c != G]
+    if ph == "k6 fallback with gate":
+        return [(G, 7)] + [(c, 6) for c in cases if c != G]
+    if ph == "k6":
+        return [(G, 6)] + [(c, 6) for c in cases if c != G]
+    return []
 
 
 def foot_of(case):
@@ -161,10 +189,11 @@ def costs(cpu, names_attempted, feet, routes, complete):
     inc = {"V": T["V"] - cpu["B_V"], "C": T["C"] - cpu["B_V"]}
     out = {"N_attempted": N, "flagged_footprints": H, "L_builds_avoided_by_C": len(feet) - len(H), "screening_cpu_s": D,
            "B_V_historical_cpu_s": cpu["B_V"], "totals_cpu_s": T, "per_release_cpu_s": {s: t / N for s, t in T.items()},
-           "incremental_with_V_available_cpu_s": inc, "FE_k5_cpu_s": cpu["F"],
+           "incremental_with_V_available_cpu_s": inc, "FE_reference_k": cpu.get("k", 5), "FE_cpu_s": cpu["F"],
+           "qualification_and_unused_reference_cpu_s": cpu.get("Q", {}),
            "L_build_cpu_s_per_footprint": dict(cpu["B_L"]),
            "prediction_cpu_s_range": {a: [min(P[a].values()), max(P[a].values())] if P[a] else None for a in P}}
-    out["speed_up_vs_FE_k5"] = {s: cpu["F"] / t for s, t in T.items()} if complete and cpu["F"] else "withheld: incomplete workload"
+    out["speed_up_vs_FE"] = {s: cpu["F"] / t for s, t in T.items()} if complete and cpu["F"] else "withheld: incomplete workload"
     return out
 
 
@@ -206,16 +235,23 @@ def score():
     out_dir, d = paths()
     meta = json.loads((d / "startstates.json").read_text())
     attempted = list(meta["cases"])
-    preds = {a: {c: load_npz(d / "pred" / f"pred_{a}_{c}.npz") for c in attempted} for a in ARMS}
-    refs = {c: load_npz(d / "reference" / f"ref_{c}_k5.npz") for c in attempted if (d / "reference" / f"ref_{c}_k5.npz").exists()}
-    m = json.loads((out_dir / "models3" / "metrics.json").read_text())
-    routes = {f: v["route"] for f, v in m["footprints"].items()}
     pre = json.loads((out_dir / "preflight3.json").read_text())
     G = pre["timestep_check_release"]
-    gate_file = d / "reference" / f"gate_{G}_k5_k6.json"
-    gate = json.loads(gate_file.read_text()) if gate_file.exists() else None
-    out = score_all(preds, refs, routes, m["footprints"], attempted, gate["e_yy_pct"] if gate else None)
-    out["gate"] = gate
+    gates = {}
+    for kc in (5, 6):
+        f = d / "reference" / f"gate_{G}_k{kc}_k{kc + 1}.json"
+        gates[kc] = json.loads(f.read_text()) if f.exists() else None
+    dec = decide(gates[5], gates[6])
+    k = dec["score_k"]
+    if k is None:
+        raise SystemExit(f"reference resolution not qualified (phase: {dec['phase']}); scoring refused")
+    preds = {a: {c: load_npz(d / "pred" / f"pred_{a}_{c}.npz") for c in attempted} for a in ARMS}
+    refs = {c: load_npz(d / "reference" / f"ref_{c}_k{k}.npz") for c in attempted if (d / "reference" / f"ref_{c}_k{k}.npz").exists()}
+    m = json.loads((out_dir / "models3" / "metrics.json").read_text())
+    routes = {f: v["route"] for f, v in m["footprints"].items()}
+    out = score_all(preds, refs, routes, m["footprints"], attempted, gates[k]["e_yy_pct"])
+    out["reference_k"] = k
+    out["gates"] = gates
     feet = sorted({foot_of(c) for c in attempted}, key=lambda c: int(c[1:]))
     rj = lambda p: json.loads(p.read_text())
     cpu = {"B_V": rj(out_dir / "models2" / "v2B_model.json")["cpu_s"]["offline_total"],
@@ -223,7 +259,12 @@ def score():
            "B_L": {f: rj(out_dir / "models3" / f"L_{f}_model.json")["cpu_s"]["offline_total"] for f in feet},
            "D_setup": m["screening_cpu_s"]["setup"], "D_foot": m["screening_cpu_s"]["per_footprint"],
            "P": {a: {c: rj(d / "pred" / f"pred_{a}_{c}.json")["cpu_s"] for c in attempted} for a in ARMS},
-           "F": sum(rj(d / "reference" / f"ref_{c}_k5.json")["cpu_s"] for c in refs)}
+           "k": k, "F": sum(rj(d / "reference" / f"ref_{c}_k{k}.json")["cpu_s"] for c in refs)}
+    seg = d / "reference" / "seg"
+    cpu["Q"] = {f"{G} k{k + 1} (qualification)": sum(rj(p)["cpu_s"] for p in seg.glob(f"{G}_k{k + 1}_s*.json"))}
+    if k == 6:
+        cpu["Q"]["k5 segments incl. the gate release (unused after the failed k5/k6 gate)"] = sum(
+            rj(p)["cpu_s"] for p in seg.glob("*_k5_s*.json"))
     out["costs"] = costs(cpu, attempted, feet, routes, complete=len(refs) == len(attempted))
     out["costs"]["start_states_cpu_s"] = meta.get("cpu_s")
     (d / "score.json").write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
@@ -278,7 +319,23 @@ def selftest():
     assert T["V"] == 1000 + 16 * 60 and T["L"] == 8 * 1500 + 16 * 100 and T["V96"] == 3000 + 16 * 300
     assert T["C"] == 1000 + 28 + 2 * 1500 + 4 * 100 + 12 * 60 and co["L_builds_avoided_by_C"] == 6
     assert co["incremental_with_V_available_cpu_s"]["C"] == T["C"] - 1000
-    assert costs(cpu, names, feet, routes, complete=False)["speed_up_vs_FE_k5"].startswith("withheld")
+    assert costs(cpu, names, feet, routes, complete=False)["speed_up_vs_FE"].startswith("withheld")
+    assert co["speed_up_vs_FE"]["V"] == 16 * 17000.0 / T["V"]
+    # time-step qualification and fallback (Section 6)
+    P_, F_ = {"pass": True}, {"pass": False}
+    cs = [f"R{i}" for i in range(33, 49)]
+    assert decide(None, None) == {"phase": "k5 with gate", "score_k": None}
+    assert decide(P_, None)["score_k"] == 5 and decide(P_, F_)["score_k"] == 5
+    assert decide(F_, None) == {"phase": "k6 fallback with gate", "score_k": None}
+    assert decide(F_, P_) == {"phase": "k6", "score_k": 6}
+    assert decide(F_, F_) == {"phase": "stop", "score_k": None}
+    ch = chains(decide(None, None), "R34", cs)
+    assert ch[:3] == [("R34", 6), ("R34", 5), ("R33", 5)] and len(ch) == 17
+    assert chains(decide(P_, None), "R34", cs) == [("R34", 5)] + [(c, 5) for c in cs if c != "R34"]
+    ch = chains(decide(F_, None), "R34", cs)
+    assert ch[0] == ("R34", 7) and ("R34", 6) not in ch and ("R34", 5) not in ch and len(ch) == 16 and all(k == 6 for _, k in ch[1:])
+    assert chains(decide(F_, P_), "R34", cs) == [("R34", 6)] + [(c, 6) for c in cs if c != "R34"]
+    assert chains(decide(F_, F_), "R34", cs) == []
     # weak release and excluded reference
     refs2 = dict(refs); refs2["R48"] = ref(0.01); del refs2["R47"]
     preds2 = {a: dict(v) for a, v in preds.items()}; preds2["L"]["R48"] = good(refs2["R48"], 0.5)

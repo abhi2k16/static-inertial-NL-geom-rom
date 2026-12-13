@@ -1,4 +1,4 @@
-"""Fresh release set R33-R48 for the third panel protocol (protocol_panel3_draft.md Section 4): design check, static preflight, start states.
+"""Fresh release set R33-R48 for the third panel protocol (protocol_panel3.md Section 4): design check, static preflight, start states.
 
     python panel3_set.py check         design checks only (no FE)
     python panel3_set.py preflight     -> results/panel/preflight3.json            (before freezing; static only)
