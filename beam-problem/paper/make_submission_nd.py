@@ -21,6 +21,7 @@ def rep(a, b):
 rep("\\usepackage[authoryear,round]{natbib}", "\\usepackage[numbers,square,sort&compress]{natbib}")
 rep("\\graphicspath{{figures/}}", "\\graphicspath{{../figures/}}")
 rep("\\bibliographystyle{plainnat}", "\\bibliographystyle{unsrtnat}")
+rep("\\begin{document}", "\\def\\doi#1{\\href{https://doi.org/#1}{\\nolinkurl{https://doi.org/#1}}}\n\\begin{document}")
 rep("\\bibliography{references}", "\\bibliography{../references}")
 rep("\\end{abstract}", "\\end{abstract}\n\n\\noindent\\textbf{Keywords:} nonlinear structural dynamics; reduced-order modeling; geometric nonlinearity; static basis enrichment; trajectory-based calibration; computational cost\n")
 rep("\\todo{Repository and archive identifiers.}\n",
@@ -28,7 +29,7 @@ rep("\\todo{Repository and archive identifiers.}\n",
     "\\paragraph{Funding.} \\todo{Funding information, or a statement that no funding was received.}\n\n"
     "\\paragraph{Competing interests.} \\todo{Authors to declare.}\n\n"
     "\\paragraph{Author contributions.} \\todo{Authors to complete.}\n\n"
-    "\\paragraph{Use of AI tools.} \\todo{Authors to document any substantive AI assistance in the preparation of the study or the manuscript, as the journal requires.}\n")
+    "\\paragraph{Use of AI tools.} AI assistance was substantive in this work. Anthropic's Claude (used through the Claude Code tool) and OpenAI's Codex were used to write and run the simulation, analysis and plotting scripts; to check the numerical values in the manuscript against the stored results; to prepare figures, including the graphical abstract; to draft, edit and review the manuscript text and bibliography; and to review drafts. The authors specified each study and decision rule, approved each step, reviewed and verified the computational procedures, numerical results and scientific interpretations, and take full responsibility for the work. \\todo{Authors to verify and adjust this statement before submission.}\n")
 rep("\\bibliographystyle{unsrtnat}",
     "\\clearpage\n\\section*{Graphical abstract}\n\\begin{center}\n\\includegraphics[width=\\textwidth]{graphical_abstract.pdf}\n\\end{center}\n\\clearpage\n\n\\bibliographystyle{unsrtnat}")
 out = base / "submission_nd"

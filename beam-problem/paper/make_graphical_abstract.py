@@ -1,5 +1,6 @@
-"""Graphical abstract (2:1) for the journal submission. Numbers are read from the stored results and the beam shapes are the FE eigenvectors.
-Run from paper/ (OPENBLAS_NUM_THREADS=1):  python make_graphical_abstract.py   ->  figures/graphical_abstract.pdf and .png"""
+"""Graphical abstract (2:1) for the journal submission: two workflows side by side, the outcome of each, and the key result.
+Numbers come from the stored results; the beam shapes are FE eigenvectors and the decay and its state-space cloud are the stored training decay.
+Run from paper/ (OPENBLAS_NUM_THREADS=1):  python make_graphical_abstract.py   ->  figures/graphical_abstract.pdf/.png/.svg, submission_nd/preview_400x200.png"""
 import json
 import sys
 from pathlib import Path
@@ -11,6 +12,7 @@ import numpy as np
 import matplotlib as mpl
 mpl.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch, Circle, FancyArrowPatch
 from scipy.interpolate import CubicHermiteSpline
 
 res = base.parent / "results"
@@ -18,71 +20,99 @@ J = lambda p: json.loads(p.read_text())
 A = J(res / "prospective/predictions/A_record.json")["cost_s"]["total_charged"]
 B = J(res / "prospective/predictions/B_record.json")["cutoffs"]["3.0"]["cost_s"]["total_charged"]
 dec = J(res / "prospective/score.json")["decision"]
-kA, kB = dec["k_A"], dec["k_B"]
-g = J(res / "matched7/G/score.json")
-CA, CC = g["costs_cpu_s"]["C_A"], g["costs_cpu_s"]["C_C"]
-gs = g["summary_by_grid"][str(g["primary_grid"])]
-pA, pC = gs["A7_seed1_passes"], gs["C7_seed1_passes"]
+kA, kB, ratio, crossover = dec["k_A"], dec["k_B"], dec["ratio_cA_over_cB"], dec["break_even_predictions"]
+record = J(res / "prospective/predictions/A_record.json")
+chosen = record["chosen_duals"]
+n = len(J(res / "prospective/score.json")["releases"])
+assert kA == n == 16 and chosen == 7 and A < B, "Review the conclusion if the results change"
+decay = np.load(res / "stage1/purchase/P4.npz")
 
-# Coordinates are in display pixels at the journal's 400 x 200 preview size.
-mpl.rcParams.update({"font.family": "Times New Roman", "pdf.fonttype": 42,
+navy, teal, green, orange, ink = "#1a365d", "#116c80", "#18734b", "#ac4615", "#24374a"
+mpl.rcParams.update({"font.family": "Arial", "pdf.fonttype": 42, "svg.fonttype": "none",
                      "path.simplify": False})
-blue, orange, ink = "#105D90", "#B84316", "#102E43"
 fig = plt.figure(figsize=(400 / 72, 200 / 72))
 ax = fig.add_axes([0, 0, 1, 1], xlim=(0, 400), ylim=(200, 0))
 ax.axis("off")
 
 
-def label(x, y, text, size=11, color=ink, align="left", bold=False):
-    return ax.text(x, y, text, ha=align, va="center", fontsize=size,
-                   color=color, fontweight="bold" if bold else "normal")
+def text(x, y, s, size=10, color=ink, ha="center", bold=False):
+    return ax.text(x, y, s, ha=ha, va="center", fontsize=size, color=color,
+                   fontweight="bold" if bold else "normal", zorder=7)
 
 
-label(200, 11, "Static enrichment or trajectory correction?", 16, align="center", bold=True)
-label(200, 28, "Nonlinear beam  •  1% error target in each bending mode", 12, align="center")
-ax.axhline(39, .02, .98, color=ink, lw=1)
-ax.vlines(114, 46, 162, color="#BBCDD6", lw=.8)
+def badge(x, passes, cost, color, tint, accent):
+    ax.add_patch(FancyBboxPatch((x, 128), 84, 26, boxstyle="round,pad=0,rounding_size=5",
+                                fc=color, ec="none"))
+    text(x+42, 141, f"{passes}/{n} pass", 12.6, "white", bold=True)
+    ax.add_patch(FancyBboxPatch((x+88, 128), 92, 26, boxstyle="round,pad=0,rounding_size=5",
+                                fc=tint, ec="none"))
+    text(x+134, 141, f"{cost/3600:.3f} CPU-h", 11.5, accent, bold=True)
 
-# Hermite interpolation reproduces the transverse displacement and rotation
-# at every node, including the zero slope and displacement at both clamps.
+
+text(100, 12, "Static basis enrichment", 13.6, navy, bold=True)
+text(300, 12, "Trajectory correction", 13.6, navy, bold=True)
+ax.vlines(200, 6, 154, color="#cbd5e0", lw=.9)
+ax.add_patch(Circle((200, 60), 10, fc="white", ec=navy, lw=1, zorder=6))
+text(200, 60, "VS", 8.5, navy, bold=True)
+
+# Exact nodal displacement and rotation for each retained bending mode.
 beam = F.FlatBeam()
 nodes = np.linspace(0, F.LENGTH, F.N_ELEMENTS + 1)
 x = np.linspace(0, F.LENGTH, 16 * F.N_ELEMENTS + 1)
-label(56, 51, "Clamped beam", 12, align="center", bold=True)
-for mode, vector, y in zip(F.MODES, beam.phi.T, (84, 117, 150)):
-    w, rotation = vector[1::3], vector[2::3]
-    curve = CubicHermiteSpline(nodes, w, rotation)
+for j, mode in enumerate(F.MODES):
+    left = 15 + 60*j
+    text(left+25, 29, f"Mode {mode}", 9, navy)
+    v = beam.phi[:, j]
+    spline = CubicHermiteSpline(nodes, v[1::3], v[2::3])
     ends = nodes[[0, -1]]
-    np.testing.assert_allclose([curve(ends), curve(ends, 1)], 0, atol=1e-9)
-    shape = curve(x)
-    label(8, y - 16.5, f"Mode {mode}", 10, bold=True)
-    ax.hlines(y, 10, 103, color="#92A8B4", lw=.65, ls="--")
-    ax.plot(10 + 93 * x / F.LENGTH, y - 8.5 * shape / np.max(abs(shape)),
-            color=blue, lw=1.65)
-    ax.vlines([10, 103], y - 6, y + 6, color=ink, lw=2.3)
+    np.testing.assert_allclose([spline(ends), spline(ends, 1)], 0, atol=1e-9)
+    w = spline(x)
+    ax.hlines(46, left, left+50, lw=.55, ls="--", color="#91a9bd")
+    ax.plot(left + 50*x/F.LENGTH, 46 - 7*w/np.max(abs(w)), color=teal, lw=1.4)
+    ax.vlines([left, left+50], 40, 52, color=navy, lw=2)
 
-# A common zero and scale allow direct comparison of all four CPU charges.
-scale = 68 / max(A, B, CA, CC)
-for y, title, rows in [
-    (51, "Fresh initial conditions", [("Static enrichment", A, kA), ("Trajectory correction", B, kB)]),
-    (113, "Matched test", [("Seven-dual model", CA, pA), ("With calibration", CC, pC)]),
+# Sample the actual seventh dual, magnifying each component separately for visibility.
+basis = np.load(res / "prospective/predictions/A_basis.npz")["b"]
+np.testing.assert_allclose(abs(basis[:, :3]), abs(beam.phi[beam.free]), atol=1e-6)
+dual = np.zeros(beam.n_dof)
+dual[beam.free] = basis[:, len(F.MODES)+chosen-1]
+u, w = dual[0::3], dual[1::3]
+ax.add_patch(plt.Rectangle((19, 66), 162, 4, fc="#e6eef6", ec=navy, lw=.75))
+for xe in (14, 181):
+    ax.add_patch(plt.Rectangle((xe, 59), 5, 18, hatch="////", ec=navy, fc="white", lw=.65))
+for i in (4, 10, 15, 20, 25, 30, 36):
+    xi = 19 + 162*i/F.N_ELEMENTS
+    dx, dy = 13*u[i]/abs(u).max(), -19*w[i]/abs(w).max()
+    ax.add_patch(FancyArrowPatch((xi, 68), (xi+dx, 68+dy), arrowstyle="-|>",
+                                mutation_scale=6, shrinkA=0, shrinkB=0, color=green, lw=1.3))
+# A projection of the P4 training data, not the full six-coordinate coverage rule.
+t, q, qd = decay["t"], decay["q"][:, 0], decay["qdot"][:, 0]
+u, v = q/abs(q).max(), qd/abs(qd).max()
+text(256, 29, "Mode 1 decay", 9.5, navy)
+text(348, 29, "Phase portrait", 9.5, navy)
+ax.hlines(57, 217, 295, color="#a0aec0", lw=.65)
+ax.plot(217+78*t/t[-1], 57-19*u, color=navy, lw=1.15)
+ax.hlines(57, 313, 383, color="#a0aec0", lw=.65)
+ax.vlines(348, 36, 78, color="#a0aec0", lw=.65)
+ax.plot(348+31*u, 57-19*v, color=orange, lw=.85)
+for left, color, lines in [
+    (10, green, ["Static FE solves yield dual modes", f"Static validation selects {chosen} duals", "No FE trajectory needed"]),
+    (210, orange, ["Select one FE decay by coverage", "Fit modal acceleration corrections", "Apply only to covered cases"]),
 ]:
-    label(123, y, title, 12, bold=True)
-    label(287, y, "CPU-s", 11, align="center", bold=True)
-    label(371, y, "Passes", 11, align="center", bold=True)
-    for dy, color, (name, cost, passes) in zip((20, 40), (blue, orange), rows):
-        label(123, y + dy, name, 11.5)
-        ax.barh(y + dy, cost * scale, left=230, height=11, color=color)
-        label(329, y + dy, f"{cost:.0f}", 12, align="right", bold=True)
-        label(371, y + dy, f"{passes}/16", 12, align="center", bold=True)
-ax.hlines(102, 122, 392, color="#BBCDD6", lw=.8)
-ax.axhspan(170, 200, color=ink)
-assert pA == pC == 16, "Revisit the conclusion for changed matched results"
-label(200, 185, f"Calibration raised CPU cost {CC / CA:.2f}-fold for the same 16 passes.",
-      13, "white", "center", True)
+    for row, line in enumerate(lines):
+        y = 89 + 13*row
+        ax.add_patch(Circle((left+3, y), 1.65, fc=color, ec="none"))
+        text(left+10, y, line, 10.25, ha="left")
+
+badge(10, kA, A, green, "#e0f3f2", teal)
+badge(210, kB, B, orange, "#fff0e6", orange)
+ax.axhspan(159, 200, color="#e6f3f3", lw=0)
+text(200, 168, "Static enrichment kept all 16 cases below 1% modal error", 11, navy, bold=True)
+text(200, 181, f"at {ratio:.0%} of the trajectory workflow’s CPU cost for this beam.", 11, navy, bold=True)
+text(200, 193, f"Estimated crossover ≈ {crossover:.0f} predictions with explicit integration and no new screening.", 9)
 
 out = base / "figures" / "graphical_abstract"
-fig.savefig(out.with_suffix(".pdf"))
-fig.savefig(out.with_suffix(".png"), dpi=432)
+for ext in (".pdf", ".png", ".svg"):
+    fig.savefig(out.with_suffix(ext), dpi=432)
 fig.savefig(base / "submission_nd" / "preview_400x200.png", dpi=72)
-print("A, B, CA, CC, passes", A, B, CA, CC, kA, kB, pA, pC)
+print("Passes, CPU seconds, ratio, crossover:", kA, kB, A, B, ratio, crossover)
