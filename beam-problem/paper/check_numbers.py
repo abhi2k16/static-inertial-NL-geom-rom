@@ -274,6 +274,46 @@ APPROX = {  # value only needs to be close to the stated round figure
     "S0+I smallest mass eigenvalue - 1, development runs": lambda v: v >= -1e-9,
 }
 
+# Matched comparison. Compute paired directions before rounding.
+g7 = J(RES / "matched7/G/score.json")
+p4fit = J(RES / "matched7/m2_record.json")["seeds"]["1"]
+gs = g7["summary_by_grid"]["4"]
+gm, gc = gs["margin"], g7["costs_cpu_s"]
+gains = [a-c for a,c in zip(gm["A7_S"],gm["C7_S"])]
+g10 = g7["per_start"]["G10"]["scores"]["4"]
+peaks = [g7["per_start"][f"G{i:02}"]["extrapolation"]["C7"]["peak_over_p4_peak"][2] for i in range(9,13)]
+EXACT.update({"G pass counts on both grids": [16]*20, "G grid and paired categories": [4, [], [], []],
+              "G worst cases": [7,10], "G sign of median gain": True})
+C.extend([
+    ("G pass counts on both grids", [s[f"{a}_seed{i}_passes"] for s in g7["summary_by_grid"].values()
+        for a in ("A7","C7") for i in range(1,6)], "four sensitivity seeds", None),
+    ("G grid and paired categories", [g7["primary_grid"],gs["rescues"],gs["losses"],gs["joint_misses"]],
+        "no rescues, losses or joint failures", None),
+    ("G worst cases", [x.index(max(x))+1 for x in (gm["A7_S"],gm["C7_S"])], "0.205 on G07", None),
+    ("G reference step", g7["qualification"]["k3_vs_k4"]["max_S"], "S=0.0149", 4),
+    ("G improved", sum(v>0 for v in gains), "on 7 releases", 0),
+    ("G worse", sum(v<0 for v in gains), "increased it on 9", 0),
+    ("G sign of median gain", gm["median_paired_gain"]<0, "$-0.012$", None),
+    ("G median gain magnitude", abs(gm["median_paired_gain"]), "$-0.012$", 3),
+    ("G worst A7", max(gm["A7_S"]), "score was 0.205", 3),
+    ("G worst C7", max(gm["C7_S"]), "score was 0.777", 3),
+    ("G tolerance remaining", 100*(1-max(gm["C7_S"])), "22.3\\%", 1),
+    ("G A7 over C7", gc["C_A"]/gc["C_C"], "ratio of 0.375", 3),
+    ("G C7 over A7", gc["C_C_over_C_A"], "factor of 2.67", 2),
+    ("G extra prediction time", gc["sum_c_j"]-gc["sum_a_j"], "102.6~CPU-s", 1),
+    ("G peak ratio minimum", min(peaks), "were 3.25", 2),
+    ("G peak ratio maximum", max(peaks), "to 3.91", 2),
+    ("P4 A7 mode five", p4fit["own_peak_pct_before"][2], "0.0488\\%", 4),
+    ("P4 C7 mode five", p4fit["own_peak_pct_after"][2], "0.0158\\%", 4),
+    ("G10 A7 mode five", g10["A7"]["own_peak_pct"][2], "0.0468\\%", 4),
+    ("G10 C7 mode five", g10["C7"]["own_peak_pct"][2], "0.7773\\%", 4),
+])
+for key, val, decimals in [("H","24.6",1),("P","305.25",2),("T","193.4",1),("C_A","361.1",1),
+                           ("C_C","962.4",1),("delta_C","601.3",1),("C_C_five_seed_calibration","1598.2",1)]:
+    C.append(("G cost "+key, gc[key], val+"~CPU-s", decimals))
+for i,v in enumerate(["0.489","0.777","0.766","0.611"],start=8):
+    C.append((f"G{i+1:02} C7 score", gm["C7_S"][i], v, 3))
+
 # Numbers whose only source is the run sheet (checked against its text)
 RUNSHEET_ONLY = [
     ("52-66% of the E5/E8 mode-5 error energy near 2f3+f1", "52-66%"),
