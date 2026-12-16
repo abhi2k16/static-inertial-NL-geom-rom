@@ -38,6 +38,8 @@ hs = J(RES / "stage3" / "m2_hybrid_static.json")
 h1_eigs = [float(x) for x in re.findall(r'"min_mass_eigenvalue": ([0-9.e+-]+)', (RES / "stage1" / "h1.json").read_text())]
 hy = J(RES / "stage3" / "m2_hybrid.json")
 sev = J(RES / "diagnosis" / "seventh_dual.json")
+fp = J(RES / "posthoc" / "fixed_p4.json")              # measured replay of a fixed P4 purchase (post hoc)
+fs = J(RES / "posthoc" / "fixed_p4_serial.json")       # serial re-timing of the purchase and of Arm A
 PANEL = HERE.parents[1] / "panel-problem" / "results" / "panel"       # transfer of the static rule (Arm A of protocol_panel.md)
 pa = J(PANEL / "fresh" / "score.json")["arms"]["A"]
 pa_err = sorted(r["error_pct"] for r in pa["releases"].values())
@@ -126,9 +128,20 @@ C = [
     ("Arm B offline (CPU-s)", b_off, "Offline total & 727.7", 1),
     ("Arm B predictions (CPU-s)", recB["cutoffs"]["3.0"]["cost_s"]["per_prediction_total"], "16 releases & 193.7", 1),
     ("Arm B total (CPU-s)", recB["cutoffs"]["3.0"]["cost_s"]["total_charged"], "Total & 921.5", 1),
-    ("Arm B total without screening rollouts (CPU-s)", recB["cutoffs"]["3.0"]["cost_s"]["total_charged"] - (b_pre - recB["base_cpu_s"]), "cost 606.8", 1),
-    ("Arm A over Arm B without screening", recA["cost_s"]["total_charged"] / (recB["cutoffs"]["3.0"]["cost_s"]["total_charged"] - (b_pre - recB["base_cpu_s"])), "0.91", 2),
-    ("Arm B cost at which Arm A keeps ratio 0.8 (CPU-s)", recA["cost_s"]["total_charged"] / 0.8, "=690.5", 1),
+    ("recorded Arm B without rollouts (CPU-s)", recB["cutoffs"]["3.0"]["cost_s"]["total_charged"] - (b_pre - recB["base_cpu_s"]), "leaves 606.8", 1),
+    ("recorded A over B without rollouts", recA["cost_s"]["total_charged"] / (recB["cutoffs"]["3.0"]["cost_s"]["total_charged"] - (b_pre - recB["base_cpu_s"])), "ratio of 0.91", 2),
+    ("fixed-P4 replay: serial Arm A predictions (CPU-s)", fs["A_predictions_serial_cpu_s"], "took 272.8", 1),
+    ("fixed-P4 replay: serial P4 purchase (CPU-s)", fs["purchase_P4_serial_cpu_s"], "(409.0) took 297.1", 1),
+    ("fixed-P4 replay: Arm B as run, serial (CPU-s)", fs["totals_serial_cpu_s"]["B"], "cost 599.1", 1),
+    ("fixed-P4 replay: fixed P4 with guard (CPU-s)", fs["totals_serial_cpu_s"]["V2"], "candidates 525.7", 1),
+    ("fixed-P4 replay: fixed P4 unconditional (CPU-s)", fs["totals_serial_cpu_s"]["V1"], "any rollouts 405.4", 1),
+    ("fixed-P4 replay: Arm A serial total (CPU-s)", fs["A_total_serial_cpu_s"], "against 302.6", 1),
+    ("fixed-P4 replay: A over B", fs["A_over_variant"]["B"], "cost was 0.51", 2),
+    ("fixed-P4 replay: A over guarded fixed P4", fs["A_over_variant"]["V2"], "0.58 of the guarded", 2),
+    ("fixed-P4 replay: A over unconditional fixed P4", fs["A_over_variant"]["V1"], "0.75 of the unconditional", 2),
+    ("fixed-P4 replay: guard accepts", fp["checks"]["guard_accepts"], "accepted all 16 targets", None),
+    ("fixed-P4 replay: releases within tolerance", fp["checks"]["within_1pct"], "15 of 16 were within", None),
+    ("fixed-P4 replay: differences vs frozen", fp["checks"]["max_reach_difference_vs_frozen"] + fp["checks"]["max_prediction_difference_vs_frozen"] + fp["checks"]["max_error_difference_vs_frozen_pct"], "reproduced Arm B's reach values", None),
     # Phase 3: Appendix A
     ("replay: R4 before purchase, max (%)", max(r30[0]["r4_diagnostic"].values()), "R4 was 0.70\\%", 2),
     ("replay: worst error before purchase (%)", max(r30[0]["guarded_worst"].values()), "worst error was 2.34\\%", 2),
@@ -227,6 +240,9 @@ EXACT = {
     "M2 static ranges: releases all seeds below 1% (small, large)": [14, 14],
     "hybrid (projected labels): releases where M2 better in worst mode": 16,
     "panel transfer: releases meeting tolerance": 0,
+    "fixed-P4 replay: guard accepts": 16,
+    "fixed-P4 replay: releases within tolerance": 15,
+    "fixed-P4 replay: differences vs frozen": 0.0,
     "chosen duals": 7,
     "7 duals: releases all seeds below 1%": 16,
     "robustness: chosen duals in every variant": [7],
