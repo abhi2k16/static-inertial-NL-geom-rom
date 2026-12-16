@@ -17,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 FILES = ("protocol_matched7_draft.md", "matched7_cases.json", "check_matched7_cases.py", "matched7_model.py", "matched7_run.py", "matched7_m2.py",
          "matched7_m3.py", "matched7_ref.py", "matched7_g.py", "freeze_matched7_dev.py", "freeze_matched7_m3.py", "freeze_matched7_prosp.py",
-         "matched7_dev.sha256", "matched7_dev_lock.json", "matched7_m3.sha256", "flatbeam.py", "rom.py", "stage1.py", "stage3.py", "stage3_m2.py",
+         "matched7_dev.sha256", "matched7_dev_lock.json", "matched7_m3.sha256", "results/matched7/logs/run_g.sh", "results/matched7/logs/launch_g.ps1", "flatbeam.py", "rom.py", "stage1.py", "stage3.py", "stage3_m2.py",
          "stage3_m2_duals.py", "robustness_duals.py", "prospective.py", "prospective_arms.py", "static_rule.md",
          *[f"results/matched7/A7_seed{s}.npz" for s in range(1, 6)], "results/matched7/m0_record.json", "results/matched7/m1_record.json",
          "results/matched7/m2_record.json", "results/matched7/m3_record.json",
