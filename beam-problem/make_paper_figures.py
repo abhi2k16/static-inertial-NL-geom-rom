@@ -87,12 +87,12 @@ def fig1():
         ax.annotate(text, (x, y), (dx, dy), textcoords="offset points", ha=ha, fontsize=8, color=INK)
     ax.annotate("", (0.153, 16.25), (0, 17), textcoords="offset points", arrowprops=dict(arrowstyle="-", lw=0.5, color=MUTED))
     ax.set(xscale="log", xlim=(0.05, 2.0), ylim=(-0.4, 16.6), yticks=range(0, 17, 4), xlabel="Charged cost (CPU-hours)",
-           ylabel="Releases with all modes below 1%")
+           ylabel="Initial conditions with all modes below 1%")
     plain_log(ax.xaxis, [0.05, 0.1, 0.2, 0.5, 1, 2])
     ax.xaxis.set_minor_locator(NullLocator())
     ax.grid(True, axis="y", color=GRID, lw=0.5)
     ax.set_axisbelow(True)
-    title(ax, "a", "Releases E1–E16", pad=30)
+    title(ax, "a", "Evaluation initial conditions E1–E16", pad=30)
 
     n = 16
     rows = (("A", "Static rule\n(Arm A)", BLUE, sc["k_A"], sc["c_A_h"]), ("B", "Trajectory rule\n(Arm B)", VERM, sc["k_B"], sc["c_B_h"]))
@@ -113,7 +113,7 @@ def fig1():
     bx.set(yticks=(0, 1), yticklabels=[r[1] for r in rows], ylim=(1.5, -0.6), xlim=(0, 0.345), xlabel="Charged cost (CPU-hours)")
     bx.set_xticks([0, 0.1, 0.2, 0.3])
     bx.tick_params(axis="y", length=0)
-    title(bx, "b", "Fresh releases F1–F16", pad=30)
+    title(bx, "b", "Fresh initial conditions F1–F16", pad=30)
     save(fig, "fig_cost_accuracy")
 
 
@@ -263,7 +263,7 @@ def fig4():
     ax, cb = top.subplots(1, 2, width_ratios=(1, 0.012))
     ax.imshow(img, interpolation="lanczos")
     ax.axis("off")
-    title(ax, "a", r"Beam, 228.6 × 12.7 × 0.787 mm, 40 elements, clamped ends: start state of release E8")
+    title(ax, "a", r"Beam, 228.6 × 12.7 × 0.787 mm, 40 elements, clamped ends: start state of initial condition E8")
     bar = fig.colorbar(plt.cm.ScalarMappable(plt.Normalize(-lim, lim), "RdBu_r"), cax=cb, ticks=[-0.6, 0, 0.6])
     bar.set_label("$w/h$")
     bar.outline.set_linewidth(0.4)

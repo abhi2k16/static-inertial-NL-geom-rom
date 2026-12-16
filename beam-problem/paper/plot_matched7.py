@@ -49,7 +49,7 @@ ax.vlines(x,*scores,color="#91a0a8",lw=1.6)
 for i,mark in enumerate(["o","D"]):
     ax.scatter(x,scores[i],marker=mark,s=21,color=col[i],zorder=3,label=["Static","Calibrated"][i])
 ax.axhline(1,color="#444444",ls="--",lw=.9)
-ax.set(xticks=x,xticklabels=names,xlim=(-.5,15.5),ylim=(0,1.2),ylabel="Release score $S$",yticks=[0,.25,.5,.75,1])
+ax.set(xticks=x,xticklabels=names,xlim=(-.5,15.5),ylim=(0,1.2),ylabel="Score $S$",yticks=[0,.25,.5,.75,1])
 ax.tick_params(axis="x",labelsize=8)
 ax.set_title("(a)  Paired errors relative to the tolerance",loc="left",fontsize=10,pad=10)
 ax.legend(loc="lower right",bbox_to_anchor=(1,1.016),frameon=False,ncol=2,handletextpad=.15,columnspacing=.6,fontsize=9)
@@ -76,7 +76,7 @@ for i,n in enumerate(["P4",worst]):
     fe=np.load(root/"results/stage1/purchase/P4.npz" if i==0 else g/f"reference/{n}_k4.npz")["q"][:,4]
     peak=max(abs(fe))
     top,bot=axes[:,i]
-    top.set_title(["(a)  Training decay","(b)  Evaluation release with the largest score"][i],loc="left",fontsize=10,pad=7)
+    top.set_title(["(a)  Training decay","(b)  Evaluation initial condition with the largest score"][i],loc="left",fontsize=10,pad=7)
     top.plot(t,fe/peak,color="#334959",lw=.65)
     top.set(ylim=(-1.05,1.05),yticks=[-1,0,1])
     for a in [1,0]:

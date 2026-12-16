@@ -64,7 +64,7 @@ for mode, vector, y in zip(F.MODES, beam.phi.T, (84, 117, 150)):
 # A common zero and scale allow direct comparison of all four CPU charges.
 scale = 68 / max(A, B, CA, CC)
 for y, title, rows in [
-    (51, "Fresh releases", [("Static enrichment", A, kA), ("Trajectory correction", B, kB)]),
+    (51, "Fresh initial conditions", [("Static enrichment", A, kA), ("Trajectory correction", B, kB)]),
     (113, "Matched test", [("Seven-dual model", CA, pA), ("With calibration", CC, pC)]),
 ]:
     label(123, y, title, 12, bold=True)
