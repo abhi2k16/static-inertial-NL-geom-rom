@@ -30,7 +30,7 @@ rep("\\todo{Repository and archive identifiers.}\n",
     "\\paragraph{Author contributions.} \\todo{Authors to complete.}\n\n"
     "\\paragraph{Use of AI tools.} \\todo{Authors to document any substantive AI assistance in the preparation of the study or the manuscript, as the journal requires.}\n")
 rep("\\bibliographystyle{unsrtnat}",
-    "\\clearpage\n\\section*{Graphical abstract}\n\\begin{center}\n\\includegraphics[width=\\textwidth]{graphical_abstract.pdf}\n\\end{center}\n\n\\bibliographystyle{unsrtnat}")
+    "\\clearpage\n\\section*{Graphical abstract}\n\\begin{center}\n\\includegraphics[width=\\textwidth]{graphical_abstract.pdf}\n\\end{center}\n\\clearpage\n\n\\bibliographystyle{unsrtnat}")
 out = base / "submission_nd"
 out.mkdir(exist_ok=True)
 (out / "manuscript_nd.tex").write_text(t, encoding="utf-8")

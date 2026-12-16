@@ -1,69 +1,88 @@
-"""Graphical abstract (2:1) for the journal submission. Numbers are read from the stored results; nothing is typed in.
-Run from paper/:  python make_graphical_abstract.py   ->  figures/graphical_abstract.pdf and .png"""
+"""Graphical abstract (2:1) for the journal submission. Numbers are read from the stored results and the beam shapes are the FE eigenvectors.
+Run from paper/ (OPENBLAS_NUM_THREADS=1):  python make_graphical_abstract.py   ->  figures/graphical_abstract.pdf and .png"""
 import json
+import sys
 from pathlib import Path
+
+base = Path(__file__).resolve().parent
+sys.path.insert(0, str(base.parent))
+import flatbeam as F   # first: loads the BLAS runtime
 import numpy as np
 import matplotlib as mpl
 mpl.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
+from scipy.interpolate import CubicHermiteSpline
 
-base = Path(__file__).resolve().parent
 res = base.parent / "results"
 J = lambda p: json.loads(p.read_text())
 A = J(res / "prospective/predictions/A_record.json")["cost_s"]["total_charged"]
 B = J(res / "prospective/predictions/B_record.json")["cutoffs"]["3.0"]["cost_s"]["total_charged"]
-sc = J(res / "prospective/score.json")
+dec = J(res / "prospective/score.json")["decision"]
+kA, kB = dec["k_A"], dec["k_B"]
 g = J(res / "matched7/G/score.json")
 CA, CC = g["costs_cpu_s"]["C_A"], g["costs_cpu_s"]["C_C"]
-mpl.rcParams.update({"font.family": "Times New Roman", "mathtext.fontset": "stix", "font.size": 11, "pdf.fonttype": 42})
-blue, orange, ink, grey = "#14588B", "#BD481C", "#1b2a33", "#84939b"
+gs = g["summary_by_grid"][str(g["primary_grid"])]
+pA, pC = gs["A7_seed1_passes"], gs["C7_seed1_passes"]
 
-fig = plt.figure(figsize=(12, 6))
-ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, 12); ax.set_ylim(0, 6); ax.axis("off")
-ax.text(0.2, 5.6, "Static basis enrichment or a training trajectory?  Cost--accuracy comparison for a nonlinear beam".replace("--", "–"),
-        fontsize=14, fontweight="bold", color=ink, va="center")
+# Coordinates are in display pixels at the journal's 400 x 200 preview size.
+mpl.rcParams.update({"font.family": "Times New Roman", "pdf.fonttype": 42,
+                     "path.simplify": False})
+blue, orange, ink = "#105D90", "#B84316", "#102E43"
+fig = plt.figure(figsize=(400 / 72, 200 / 72))
+ax = fig.add_axes([0, 0, 1, 1], xlim=(0, 400), ylim=(200, 0))
+ax.axis("off")
 
-# left: the problem
-ax.text(0.3, 4.9, "Problem", fontsize=12, fontweight="bold", color=ink)
-x = np.linspace(0.4, 3.6, 200)
-ax.plot([0.4, 3.6], [3.8, 3.8], color=grey, lw=1, ls=(0, (3, 3)))
-for k, (c, a) in enumerate([(blue, 0.55), (orange, 0.3), (ink, 0.15)]):
-    n = 2 * k + 1
-    ax.plot(x, 3.8 + a * np.sin(n * np.pi * (x - 0.4) / 3.2), color=c, lw=2)
-ax.plot([0.4, 0.4], [3.45, 4.15], color=ink, lw=4); ax.plot([3.6, 3.6], [3.45, 4.15], color=ink, lw=4)
-ax.text(2.0, 4.55, "clamped–clamped beam, modes 1, 3, 5", ha="center", fontsize=10.5, color=ink)
-ax.text(0.3, 2.9, "Geometric nonlinearity couples the modes.\nWhich spend of CPU time buys a reduced model\nthat meets a 1% error target in every mode?",
-        fontsize=10.5, color=ink, va="top", linespacing=1.35)
 
-# centre: the two workflows
-ax.text(4.5, 4.9, "Two workflows", fontsize=12, fontweight="bold", color=ink)
-for y, col, title, body in [(3.55, blue, "Static enrichment", "dual modes from static FE solves,\nrule picks the number of duals"),
-                            (1.9, orange, "Trajectory correction", "one simulated free decay corrects\nthe modal accelerations")]:
-    ax.add_patch(FancyBboxPatch((4.4, y), 3.3, 1.15, boxstyle="round,pad=0.02,rounding_size=0.08", fc="white", ec=col, lw=2))
-    ax.text(4.55, y + 0.85, title, fontsize=11.5, fontweight="bold", color=col, va="center")
-    ax.text(4.55, y + 0.38, body, fontsize=9.8, color=ink, va="center", linespacing=1.3)
-ax.text(4.4, 1.5, "Matched test: the same seven-dual basis\nwith and without trajectory calibration", fontsize=9.8, color=ink, va="top", linespacing=1.3, style="italic")
+def label(x, y, text, size=11, color=ink, align="left", bold=False):
+    return ax.text(x, y, text, ha=align, va="center", fontsize=size,
+                   color=color, fontweight="bold" if bold else "normal")
 
-# right: findings
-ax.text(8.3, 5.05, "Findings", fontsize=12, fontweight="bold", color=ink)
-bx = fig.add_axes([0.78, 0.50, 0.19, 0.27])
-bx.barh([1, 0], [A, B], color=[blue, orange], height=0.55)
-bx.set_yticks([1, 0]); bx.set_yticklabels(["Static\n16/16 pass", "Trajectory\n15/16 pass"]); bx.set_xlim(0, B * 1.3)
-for yy, v in [(1, A), (0, B)]:
-    bx.text(v + B * 0.02, yy, f"{v:.0f}", va="center", fontsize=10, color=ink)
-bx.set_title("16 fresh releases", fontsize=10, loc="left", pad=8); bx.spines[["top", "right"]].set_visible(False)
-bx.tick_params(length=2); bx.set_xlabel("charged CPU time (CPU-s)", fontsize=9)
-cx = fig.add_axes([0.78, 0.14, 0.19, 0.22])
-cx.barh([1, 0], [CA, CC], color=[blue, orange], height=0.55)
-cx.set_yticks([1, 0]); cx.set_yticklabels(["Static\n16/16 pass", "Calibrated\n16/16 pass"]); cx.set_xlim(0, CC * 1.3)
-for yy, v in [(1, CA), (0, CC)]:
-    cx.text(v + CC * 0.02, yy, f"{v:.0f}", va="center", fontsize=10, color=ink)
-cx.set_title("Matched test, 16 higher-energy releases", fontsize=10, loc="left", pad=8); cx.spines[["top", "right"]].set_visible(False)
-cx.tick_params(length=2); cx.set_xlabel("CPU time (CPU-s)", fontsize=9)
-ax.text(0.3, 0.45, f"Calibration with one extra trajectory raised the cost {CC/CA:.2f}-fold and added no acceptable predictions.",
-        fontsize=11.5, fontweight="bold", color=ink, va="center")
-for a_ in [(3.9, 4.0, 4.35, 4.1), (3.9, 3.6, 4.35, 2.5), (7.8, 3.0, 8.35, 3.0)]:
-    ax.add_patch(FancyArrowPatch(a_[:2], a_[2:], arrowstyle="-|>", mutation_scale=14, color=grey, lw=1.4))
-fig.savefig(base / "figures/graphical_abstract.pdf"); fig.savefig(base / "figures/graphical_abstract.png", dpi=200)
-print("A, B, CA, CC", A, B, CA, CC)
+
+label(200, 11, "Static enrichment or trajectory correction?", 16, align="center", bold=True)
+label(200, 28, "Nonlinear beam  •  1% error target in each bending mode", 12, align="center")
+ax.axhline(39, .02, .98, color=ink, lw=1)
+ax.vlines(114, 46, 162, color="#BBCDD6", lw=.8)
+
+# Hermite interpolation reproduces the transverse displacement and rotation
+# at every node, including the zero slope and displacement at both clamps.
+beam = F.FlatBeam()
+nodes = np.linspace(0, F.LENGTH, F.N_ELEMENTS + 1)
+x = np.linspace(0, F.LENGTH, 16 * F.N_ELEMENTS + 1)
+label(56, 51, "Clamped beam", 12, align="center", bold=True)
+for mode, vector, y in zip(F.MODES, beam.phi.T, (84, 117, 150)):
+    w, rotation = vector[1::3], vector[2::3]
+    curve = CubicHermiteSpline(nodes, w, rotation)
+    ends = nodes[[0, -1]]
+    np.testing.assert_allclose([curve(ends), curve(ends, 1)], 0, atol=1e-9)
+    shape = curve(x)
+    label(8, y - 16.5, f"Mode {mode}", 10, bold=True)
+    ax.hlines(y, 10, 103, color="#92A8B4", lw=.65, ls="--")
+    ax.plot(10 + 93 * x / F.LENGTH, y - 8.5 * shape / np.max(abs(shape)),
+            color=blue, lw=1.65)
+    ax.vlines([10, 103], y - 6, y + 6, color=ink, lw=2.3)
+
+# A common zero and scale allow direct comparison of all four CPU charges.
+scale = 68 / max(A, B, CA, CC)
+for y, title, rows in [
+    (51, "Fresh releases", [("Static enrichment", A, kA), ("Trajectory correction", B, kB)]),
+    (113, "Matched test", [("Seven-dual model", CA, pA), ("With calibration", CC, pC)]),
+]:
+    label(123, y, title, 12, bold=True)
+    label(287, y, "CPU-s", 11, align="center", bold=True)
+    label(371, y, "Passes", 11, align="center", bold=True)
+    for dy, color, (name, cost, passes) in zip((20, 40), (blue, orange), rows):
+        label(123, y + dy, name, 11.5)
+        ax.barh(y + dy, cost * scale, left=230, height=11, color=color)
+        label(329, y + dy, f"{cost:.0f}", 12, align="right", bold=True)
+        label(371, y + dy, f"{passes}/16", 12, align="center", bold=True)
+ax.hlines(102, 122, 392, color="#BBCDD6", lw=.8)
+ax.axhspan(170, 200, color=ink)
+assert pA == pC == 16, "Revisit the conclusion for changed matched results"
+label(200, 185, f"Calibration raised CPU cost {CC / CA:.2f}-fold for the same 16 passes.",
+      13, "white", "center", True)
+
+out = base / "figures" / "graphical_abstract"
+fig.savefig(out.with_suffix(".pdf"))
+fig.savefig(out.with_suffix(".png"), dpi=432)
+fig.savefig(base / "submission_nd" / "preview_400x200.png", dpi=72)
+print("A, B, CA, CC, passes", A, B, CA, CC, kA, kB, pA, pC)
