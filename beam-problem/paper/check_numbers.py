@@ -108,7 +108,7 @@ C = [
     ("hybrid (static labels) P4 mode 3, M2 (%)", min(hs["p4_gate"][s]["m2"][1] for s in hs["p4_gate"]), "0.13\\%", 2),
     ("hybrid (static labels) P4 mode 3, corrected (%)", hs["p4_gate"]["1"]["corrected"][1], "1.45\\%", 2),
     # Methods (Section 3)
-    ("M2 samples, small / large budget", [m2["construction"][b]["force_evaluations"] for b in ("small", "large")], "(420; 840", None),
+    ("M2 samples, small / large budget", [m2["construction"][b]["force_evaluations"] for b in ("small", "large")], "six-dual model (840", None),
     ("static-rule six-dual span vs archived (deg)", max(rob["original"]["six_dual_span_vs_saved_deg"]), "to within $2\\times10^{-6}$ degrees", None),
     ("S0+I smallest mass eigenvalue - 1, development runs", min(h1_eigs) - 1, "at least 1 to within $10^{-9}$", None),
     # Phase 3: seventh dual geometry (results/diagnosis/seventh_dual.json)
@@ -133,17 +133,17 @@ C = [
     ("recorded A over B without rollouts", recA["cost_s"]["total_charged"] / (recB["cutoffs"]["3.0"]["cost_s"]["total_charged"] - (b_pre - recB["base_cpu_s"])), "ratio of 0.91", 2),
     ("fixed-P4 replay: serial Arm A predictions (CPU-s)", fs["A_predictions_serial_cpu_s"], "took 272.8", 1),
     ("fixed-P4 replay: serial P4 purchase (CPU-s)", fs["purchase_P4_serial_cpu_s"], "(409.0) took 297.1", 1),
-    ("fixed-P4 replay: Arm B as run, serial (CPU-s)", fs["totals_serial_cpu_s"]["B"], "cost 599.1", 1),
-    ("fixed-P4 replay: fixed P4 with guard (CPU-s)", fs["totals_serial_cpu_s"]["V2"], "candidates 525.7", 1),
-    ("fixed-P4 replay: fixed P4 unconditional (CPU-s)", fs["totals_serial_cpu_s"]["V1"], "any rollouts 405.4", 1),
-    ("fixed-P4 replay: Arm A serial total (CPU-s)", fs["A_total_serial_cpu_s"], "against 302.6", 1),
-    ("fixed-P4 replay: A over B", fs["A_over_variant"]["B"], "cost was 0.51", 2),
+    ("fixed-P4 replay: Arm B as run, serial (CPU-s)", fs["totals_serial_cpu_s"]["B"], "& 302.6 & 599.1", 1),
+    ("fixed-P4 replay: fixed P4 with guard (CPU-s)", fs["totals_serial_cpu_s"]["V2"], "& 302.6 & 525.7", 1),
+    ("fixed-P4 replay: fixed P4 unconditional (CPU-s)", fs["totals_serial_cpu_s"]["V1"], "& 302.6 & 405.4", 1),
+    ("fixed-P4 replay: Arm A serial total (CPU-s)", fs["A_total_serial_cpu_s"], "Arm B as run & serial, one process & 302.6", 1),
+    ("fixed-P4 replay: A over B", fs["A_over_variant"]["B"], "599.1 & 0.51", 2),
     ("Results: serial A over B", fs["A_over_variant"]["B"], "A/B cost ratio of 0.51", 2),
-    ("fixed-P4 replay: A over guarded fixed P4", fs["A_over_variant"]["V2"], "0.58 of the guarded", 2),
-    ("fixed-P4 replay: A over unconditional fixed P4", fs["A_over_variant"]["V1"], "0.75 of the unconditional", 2),
+    ("fixed-P4 replay: A over guarded fixed P4", fs["A_over_variant"]["V2"], "525.7 & 0.58", 2),
+    ("fixed-P4 replay: A over unconditional fixed P4", fs["A_over_variant"]["V1"], "405.4 & 0.75", 2),
     ("fixed-P4 replay: guard accepts", fp["checks"]["guard_accepts"], "accepted all 16 targets", None),
     ("fixed-P4 replay: releases within tolerance", fp["checks"]["within_1pct"], "15 of 16 were within", None),
-    ("fixed-P4 replay: differences vs frozen", fp["checks"]["max_reach_difference_vs_frozen"] + fp["checks"]["max_prediction_difference_vs_frozen"] + fp["checks"]["max_error_difference_vs_frozen_pct"], "reproduced Arm B's reach values", None),
+    ("fixed-P4 replay: differences vs frozen", fp["checks"]["max_reach_difference_vs_frozen"] + fp["checks"]["max_prediction_difference_vs_frozen"] + fp["checks"]["max_error_difference_vs_frozen_pct"], "reproduced its reach values", None),
     # Phase 3: Appendix A
     ("replay: R4 before purchase, max (%)", max(r30[0]["r4_diagnostic"].values()), "R4 was 0.70\\%", 2),
     ("replay: worst error before purchase (%)", max(r30[0]["guarded_worst"].values()), "worst error was 2.34\\%", 2),
@@ -283,7 +283,7 @@ gm, gc = gs["margin"], g7["costs_cpu_s"]
 gains = [a-c for a,c in zip(gm["A7_S"],gm["C7_S"])]
 g10 = g7["per_start"]["G10"]["scores"]["4"]
 import pandas as pd
-SENS = pd.read_csv(HERE / "review_matched_sensitivity.csv")   # paired scores, 2 grids x 5 seeds (recomputed from stored predictions)
+SENS = pd.read_csv(RES / "matched7" / "G" / "sensitivity.csv")   # paired scores, 2 grids x 5 seeds (matched7_sensitivity.py, from the sealed predictions)
 peaks = [g7["per_start"][f"G{i:02}"]["extrapolation"]["C7"]["peak_over_p4_peak"][2] for i in range(9,13)]
 EXACT.update({"G pass counts on both grids": [16]*20, "G grid and paired categories": [4, [], [], []],
               "G worst cases": [7,10], "G sign of median gain": True})
@@ -350,6 +350,30 @@ for i in range(1, 17):
         fails_table.append(f"G{i:02}")
     C.append((f"Table gextrap row G{i:02}", row, row, None))
     EXACT[f"Table gextrap row G{i:02}"] = row if ok else None
+
+# Ablation of theta_5 (exploratory)
+_ab = J(RES / "matched7" / "ablation_theta5" / "score.json")
+_rel = ("G03", "G09", "G10", "G11", "G12")
+for _n in _rel:
+    _row = f"{_n} & " + " & ".join(f"{x:.3f}" for x in [_ab["static_seed1_S_k4"][_n]] + [_ab["4"][k][_n]["S_by_seed"][0] for k in ("full", "no5", "only5")]) + " \\\\"
+    C.append((f"Table ablation row {_n}", _row, _row, None)); EXACT[f"Table ablation row {_n}"] = _row if _row in TEX_FLAT else None
+_dmax = max(abs(a - b) for g in ("4", "3") for n in _rel for a, b in zip(_ab[g]["full"][n]["S_by_seed"], _ab[g]["only5"][n]["S_by_seed"]))
+_below = all(a <= b for g in ("4", "3") for n in _rel for a, b in zip(_ab[g]["no5"][n]["S_by_seed"], _ab[g]["full"][n]["S_by_seed"]))
+_le_static = all(_ab[g]["no5"][n]["S_by_seed"][s] <= SENS[(SENS.k == int(g)) & (SENS.seed == s + 1) & (SENS.release == n)].S_static.iloc[0] + 1e-9 for g in ("4", "3") for n in _rel for s in range(5))
+C.extend([("ablation: only theta5 vs full, max |dS| (x1e-5)", _dmax * 1e5, "within $4.1", 1),
+          ("ablation: theta5=0 below full in all seeds and grids", _below, "on both reference grids", None),
+          ("ablation: theta5=0 at or below static, all 50", _le_static, "at or below that of the static model", None)])
+EXACT.update({"ablation: theta5=0 below full in all seeds and grids": True, "ablation: theta5=0 at or below static, all 50": True})
+
+# Cost summary table (Table costsummary)
+_cs = [("Arm B (prespecified decision) & charged cost, up to five processes sharing the machine", recA["cost_s"]["total_charged"], recB["cutoffs"]["3.0"]["cost_s"]["total_charged"], 2),
+       ("Arm B as run & serial, one process", fs["A_total_serial_cpu_s"], fs["totals_serial_cpu_s"]["B"], 2),
+       ("Fixed acquisition, with guard & serial, one process", fs["A_total_serial_cpu_s"], fs["totals_serial_cpu_s"]["V2"], 2),
+       ("Fixed acquisition, unconditional & serial, one process", fs["A_total_serial_cpu_s"], fs["totals_serial_cpu_s"]["V1"], 2),
+       ("Calibrated model & serial, process CPU time", gc["C_A"], gc["C_C"], 3)]
+for _lab, _a, _b, _nd in _cs:
+    _row = f"{_lab} & {_a:.1f} & {_b:.1f} & {_a/_b:.{_nd}f} \\\\"
+    C.append((f"Table costsummary: {_lab[:30]}", _row, _row, None)); EXACT[f"Table costsummary: {_lab[:30]}"] = _row if _row in TEX_FLAT else None
 
 # Numbers whose only source is the run sheet (checked against its text)
 RUNSHEET_ONLY = []
