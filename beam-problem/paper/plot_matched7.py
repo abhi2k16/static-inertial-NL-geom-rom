@@ -47,7 +47,7 @@ for j,title in enumerate(["Mixed bending","Mode 3 dominant","Mode 5 dominant","I
     ax.text(4*j+1.5,1.09,title,ha="center",fontsize=9)
 ax.vlines(x,*scores,color="#91a0a8",lw=1.6)
 for i,mark in enumerate(["o","D"]):
-    ax.scatter(x,scores[i],marker=mark,s=21,color=col[i],zorder=3,label=["A7  Static","C7  Calibrated"][i])
+    ax.scatter(x,scores[i],marker=mark,s=21,color=col[i],zorder=3,label=["Static","Calibrated"][i])
 ax.axhline(1,color="#444444",ls="--",lw=.9)
 ax.set(xticks=x,xticklabels=names,xlim=(-.5,15.5),ylim=(0,1.2),ylabel="Release score $S$",yticks=[0,.25,.5,.75,1])
 ax.tick_params(axis="x",labelsize=8)
@@ -63,7 +63,7 @@ for k,label,shade in zip(["H","P","T","predict"],["Static build","FE decay","Cal
         if v>40:bx.text(left[i]+v/2,1-i,f"{v:.1f}",color="#272727" if k=="T" else "white",ha="center",va="center",fontsize=9)
     left+=w
 for i,total in enumerate(left):bx.text(total+10,1-i,f"{total:.1f}",va="center",weight="bold")
-bx.set(yticks=[1,0],yticklabels=arms,xlim=(0,1090),xlabel="Process CPU time (s)")
+bx.set(yticks=[1,0],yticklabels=["Static","Calibrated"],xlim=(0,1090),xlabel="Process CPU time (s)")
 bx.legend(loc="lower left",bbox_to_anchor=(0,1),ncol=4,frameon=False,fontsize=9,borderaxespad=0)
 save(fig,"matched_comparison")
 
@@ -76,7 +76,7 @@ for i,n in enumerate(["P4",worst]):
     fe=np.load(root/"results/stage1/purchase/P4.npz" if i==0 else g/f"reference/{n}_k4.npz")["q"][:,4]
     peak=max(abs(fe))
     top,bot=axes[:,i]
-    top.set_title(["(a)  P4 training release","(b)  G10 evaluation release"][i],loc="left",fontsize=10,pad=7)
+    top.set_title(["(a)  Training decay","(b)  Evaluation release with the largest score"][i],loc="left",fontsize=10,pad=7)
     top.plot(t,fe/peak,color="#334959",lw=.65)
     top.set(ylim=(-1.05,1.05),yticks=[-1,0,1])
     for a in [1,0]:
@@ -86,7 +86,7 @@ for i,n in enumerate(["P4",worst]):
         if not i:
             m=read(g.parent/"m2_record.json")["seeds"]["1"]
             np.testing.assert_allclose(np.mean(z*z)**.5,m["own_peak_pct_"+["before","after"][a]][2],atol=1e-9)
-        bot.plot(t,z,lw=.75,color=col[a],label=arm)
+        bot.plot(t,z,lw=.75,color=col[a],label=["Static","Calibrated"][a])
     bot.set(xlim=(0,80),xticks=[0,20,40,60,80],xlabel="Time (ms)")
     if not i:
         top.set_ylabel("FE $q_5$ / peak")

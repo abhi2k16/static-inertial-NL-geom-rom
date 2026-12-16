@@ -98,11 +98,11 @@ C = [
     ("candidates tied for full coverage", len(full_cov), "six candidates", None),
     ("each tied candidate brings 13 failing releases below 1%", sorted({crossed[k] for k in full_cov}), "the 13 initially failing", None),
     # M2 six duals
-    ("M2 6 duals E5 mode 5 (%)", duals["summary"]["6"]["E5"][2], "E5 (1.06\\%)", 2),
-    ("M2 6 duals E8 mode 5 (%)", duals["summary"]["6"]["E8"][2], "E8 (1.39\\%)", 2),
+    ("M2 6 duals E5 mode 5 (%)", duals["summary"]["6"]["E5"][2], "(1.06\\% and", 2),
+    ("M2 6 duals E8 mode 5 (%)", duals["summary"]["6"]["E8"][2], "1.39\\%;", 2),
     ("M2 archived ranges: releases with median below 1% (small, large)", [m2["summary"][b]["releases_median_below_1pct"] for b in ("small", "large")], "14 of 16 releases in the median over five sampling seeds at both sample budgets", None),
-    ("M2 archived ranges, small budget: extra single-seed miss E16 (%)", m2["evaluation"]["small"]["E16"]["max_worst"], "E16 (1.12\\%)", 2),
-    ("M2 archived ranges: releases all seeds below 1% (small, large)", [m2["summary"][b]["releases_all_replicates_below_1pct"] for b in ("small", "large")], "At the smaller budget, one seed also exceeded the tolerance on E16", None),
+    ("M2 archived ranges, small budget: extra single-seed miss E16 (%)", m2["evaluation"]["small"]["E16"]["max_worst"], "evaluation release (1.12\\%)", 2),
+    ("M2 archived ranges: releases all seeds below 1% (small, large)", [m2["summary"][b]["releases_all_replicates_below_1pct"] for b in ("small", "large")], "At the smaller budget, one seed also exceeded the tolerance on one further evaluation release", None),
     ("M2 static ranges: releases all seeds below 1% (small, large)", [m2s["summary"][b]["releases_all_replicates_below_1pct"] for b in ("small", "large")], "met the tolerance on 14 of 16 releases for every seed and both budgets", None),
     ("hybrid (projected labels): releases where M2 better in worst mode", sum(max(v["hybrid_median"]) > max(v["m2_median"]) for v in hy["table"].values()), "the correction increased the error on every release", None),
     ("hybrid (static labels) P4 mode 3, M2 (%)", min(hs["p4_gate"][s]["m2"][1] for s in hs["p4_gate"]), "0.13\\%", 2),
@@ -207,7 +207,7 @@ C = [
     ("Arm B per prediction (CPU-s)", dec["cost_split_s"]["B"]["per_prediction_mean"], "12.1", 1),
     ("break-even predictions", dec["break_even_predictions"], "about 34 predictions", 0),
     ("sensitivity seeds 2-5", sorted(set(dec["sensitivity"]["A_seeds"].values())), "seeds 2--5: 16/16 each", None),
-    ("sensitivity cutoff 2.0", dec["sensitivity"]["B_cut2.0"], "cutoff 2.0 (selected P5): 15/16", None),
+    ("sensitivity cutoff 2.0", dec["sensitivity"]["B_cut2.0"], "cutoff 2.0 (alternative candidate selected): 15/16", None),
     ("A chose seven duals", dec["A_chosen_duals"], "Arm A again selected seven duals", None),
     ("weak modes, failures, resolution flags (A, B)", [dec["failures"], dec["resolution_flags"], dec["counts_against_k4"]], "Refining the reference time step left all classifications unchanged", None),
     # Post hoc checks (results/posthoc)
@@ -282,6 +282,8 @@ gs = g7["summary_by_grid"]["4"]
 gm, gc = gs["margin"], g7["costs_cpu_s"]
 gains = [a-c for a,c in zip(gm["A7_S"],gm["C7_S"])]
 g10 = g7["per_start"]["G10"]["scores"]["4"]
+import pandas as pd
+SENS = pd.read_csv(HERE / "review_matched_sensitivity.csv")   # paired scores, 2 grids x 5 seeds (recomputed from stored predictions)
 peaks = [g7["per_start"][f"G{i:02}"]["extrapolation"]["C7"]["peak_over_p4_peak"][2] for i in range(9,13)]
 EXACT.update({"G pass counts on both grids": [16]*20, "G grid and paired categories": [4, [], [], []],
               "G worst cases": [7,10], "G sign of median gain": True})
@@ -290,14 +292,18 @@ C.extend([
         for a in ("A7","C7") for i in range(1,6)], "four sensitivity seeds", None),
     ("G grid and paired categories", [g7["primary_grid"],gs["rescues"],gs["losses"],gs["joint_misses"]],
         "no rescues, losses or joint failures", None),
-    ("G worst cases", [x.index(max(x))+1 for x in (gm["A7_S"],gm["C7_S"])], "0.205 on G07", None),
+    ("G worst cases", [x.index(max(x))+1 for x in (gm["A7_S"],gm["C7_S"])], "was 0.205", None),
     ("G reference step", g7["qualification"]["k3_vs_k4"]["max_S"], "S=0.0149", 4),
     ("G improved", sum(v>0 for v in gains), "on 7 releases", 0),
     ("G worse", sum(v<0 for v in gains), "increased it on 9", 0),
     ("G sign of median gain", gm["median_paired_gain"]<0, "$-0.012$", None),
     ("G median gain magnitude", abs(gm["median_paired_gain"]), "$-0.012$", 3),
-    ("G worst A7", max(gm["A7_S"]), "score was 0.205", 3),
-    ("G worst C7", max(gm["C7_S"]), "score was 0.777", 3),
+    ("G worst A7", max(gm["A7_S"]), "was 0.205", 3),
+    ("G coarse-grid median gain", g7["summary_by_grid"]["3"]["margin"]["median_paired_gain"], "and $+0.001$ on the coarser grid", 3),
+    ("G coarse-grid improved", g7["summary_by_grid"]["3"]["margin"]["n_improved"], "reduced $S$ on 8 releases", 0),
+    ("G coarse-grid increased", sum(x < y for x, y in zip(g7["summary_by_grid"]["3"]["margin"]["C7_S"], g7["summary_by_grid"]["3"]["margin"]["A7_S"])), "increased it on 8", 0),
+    ("G09-G12 deteriorated in all seeds and grids (of 40)", sum(1 for _, r in SENS.iterrows() if r.release in ("G09","G10","G11","G12") and r.gain_static_minus_calibrated < 0), "(40 paired comparisons", 0),
+    ("G worst C7", max(gm["C7_S"]), "was 0.777", 3),
     ("G tolerance remaining", 100*(1-max(gm["C7_S"])), "22.3\\%", 1),
     ("G A7 over C7", gc["C_A"]/gc["C_C"], "ratio of 0.375", 3),
     ("G C7 over A7", gc["C_C_over_C_A"], "factor of 2.67", 2),
@@ -346,9 +352,22 @@ for i in range(1, 17):
     EXACT[f"Table gextrap row G{i:02}"] = row if ok else None
 
 # Numbers whose only source is the run sheet (checked against its text)
-RUNSHEET_ONLY = [
-    ("52-66% of the E5/E8 mode-5 error energy near 2f3+f1", "52-66%"),
-]
+RUNSHEET_ONLY = []
+import numpy as np
+sys.path.insert(0, str(HERE.parent))
+from diagnose_mode7_sweep import band_fraction
+_z = np.load(RES / "diagnosis" / "e5_e8.npz")
+_bf = [band_fraction(_z[e + "_m2"][:, 2] - _z[e + "_fe"][:, 2], _z[e + "_t"][1] - _z[e + "_t"][0]) for e in ("E5", "E8")]
+_e = J(RES / "diagnosis" / "e5_e8.json")
+C.extend([
+    ("E5/E8 band share min (900-1010 Hz)", round(min(_bf) * 100), "52--66\\%", None),
+    ("E5/E8 band share max", max(_bf) * 100, "52--66\\%", 0),
+    ("measured f1 mean of E5, E8 (Hz)", round(sum(_e[k]["measured_f1_f3_hz"][0] for k in ("E5","E8"))/2), "$f_1\\approx86$", None),
+    ("measured f3 mean of E5, E8 (Hz)", round(sum(_e[k]["measured_f1_f3_hz"][1] for k in ("E5","E8"))/2), "$f_3\\approx436$", None),
+    ("2f3+f1 from measured (Hz)", _e["E5"]["combinations_hz"]["2f3+f1"], "give 960~Hz", 0),
+    ("2f3+f1 from linear (Hz)", 2 * _e["modal_frequencies_hz"][2] + _e["modal_frequencies_hz"][0], "give 932~Hz", 0),
+])
+EXACT.update({"E5/E8 band share min (900-1010 Hz)": 52, "measured f1 mean of E5, E8 (Hz)": 86, "measured f3 mean of E5, E8 (Hz)": 436})
 
 fails = 0
 print(f"{'check':66s} {'from results':>16s}  printed")
