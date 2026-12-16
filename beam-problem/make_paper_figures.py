@@ -4,12 +4,12 @@
 
 fig1  fig_cost_accuracy         (a) releases meeting 1% vs charged CPU-hours, E1-E16; (b) cost split of the two arms, F1-F16
 fig2  fig_prospective_releases  worst own-peak error per fresh release, with the start-state energy shares below
-fig3  fig_e8_mode5              E8 mode 5: FE history over 80 ms, last 10 ms, and model errors in % of the FE peak
+fig3  fig_e8_mode5              E8 mode 5: FE and model histories, and model errors in % of the FE peak over 80 ms and the last 10 ms
 fig4  fig_beam_modes            beam in the E8 start state (rendered with fea_engine.visualization), mode shapes, added directions
                                 (results/diagnosis/seventh_dual.npz from diagnose_seventh_dual.py)
 fig5  fig_forced_pilot          forced pilot: mode-5 build-up and history errors of every retained mode (results/forced_pilot)
 
-Style: drawn at the printed width (17 cm) in the text font, so nothing is rescaled in LaTeX. Blue = static models, vermilion =
+Style: drawn at the printed width (16.6 cm) in the text font, so nothing is rescaled in LaTeX. Blue = static models, vermilion =
 trajectory models, gray = baselines; FE is black. Beam shapes are interpolated with the element's own cubic Hermite functions.
 """
 import sys
@@ -33,7 +33,7 @@ import prospective as P
 HERE = Path(__file__).resolve().parent
 FIG = HERE / "paper" / "figures"
 RES = HERE / "results"
-WIDE = 6.69                                                     # text width, inches (A4, 2 cm margins)
+WIDE = 6.54                                                     # text width, inches (A4, 2.2 cm margins)
 INK, MUTED, GRID = "#222222", "#666666", "#e3e3e3"
 BLUE, VERM, GRAY = "#0072B2", "#D55E00", "#8a8a8a"
 plt.rcParams.update({
@@ -75,7 +75,7 @@ def fig1():
         c = ev["arms"][arm]["curve"]
         ax.step([p["cost_h"] for p in c], [p["below_tol"] for p in c], where="post", color=GRAY, ls=ls, lw=1.2)
     ax.text(0.253, 1.0, "trajectory\nregression", color=MUTED, fontsize=8, ha="right", va="center", linespacing=0.95)
-    ax.text(0.062, 3.4, "S0+I+D, fixed order", color=MUTED, fontsize=8, va="bottom")
+    ax.text(0.058, 3.35, "S0+I+D", color=MUTED, fontsize=8, va="bottom")
     ax.axhline(14, color=INK, lw=0.6, ls=":", zorder=0)
     ax.text(1.98, 13.75, "threshold 14", fontsize=7.5, ha="right", va="top", color=MUTED)
     for x, y, color, mark, hollow, text, dx, dy, ha in (
@@ -92,7 +92,7 @@ def fig1():
     ax.xaxis.set_minor_locator(NullLocator())
     ax.grid(True, axis="y", color=GRID, lw=0.5)
     ax.set_axisbelow(True)
-    title(ax, "a", "Releases E1–E16", pad=20)
+    title(ax, "a", "Releases E1–E16", pad=30)
 
     n = 16
     rows = (("A", "Static rule\n(Arm A)", BLUE, sc["k_A"], sc["c_A_h"]), ("B", "Trajectory rule\n(Arm B)", VERM, sc["k_B"], sc["c_B_h"]))
@@ -108,12 +108,12 @@ def fig1():
             bx.text(off + pred / 2, y, "runs", ha="center", va="center", fontsize=8)
         else:
             bx.text(off + pred / 2, y, "16 prediction runs", ha="center", va="center", fontsize=8)
-            bx.annotate("offline", (off / 2, y - 0.21), (0, 9), textcoords="offset points", fontsize=8, ha="left",
-                        arrowprops=dict(arrowstyle="-", lw=0.5, color=MUTED))
+            bx.text(0.002, y - 0.25, "offline (0.008 h)", fontsize=8, ha="left", va="bottom")
+            assert round(off, 3) == 0.008
     bx.set(yticks=(0, 1), yticklabels=[r[1] for r in rows], ylim=(1.5, -0.6), xlim=(0, 0.345), xlabel="Charged cost (CPU-hours)")
     bx.set_xticks([0, 0.1, 0.2, 0.3])
     bx.tick_params(axis="y", length=0)
-    title(bx, "b", "Fresh releases F1–F16", pad=20)
+    title(bx, "b", "Fresh releases F1–F16", pad=30)
     save(fig, "fig_cost_accuracy")
 
 
@@ -125,13 +125,14 @@ def fig2():
     fig, (ax, bx) = plt.subplots(2, 1, figsize=(WIDE, 3.35), height_ratios=(1, 0.2), sharex=True, layout="constrained")
     ax.axhspan(1, 5, color="#f3f3f3", lw=0, zorder=0)
     ax.axhline(1, color=INK, lw=0.8, ls="--", zorder=1)
-    ax.vlines(x, np.minimum(a, b), np.maximum(a, b), color="#c4c4c4", lw=1, zorder=1)
+    d = 0.13
+    ax.plot([x - d, x + d], [a, b], color="#c4c4c4", lw=1, zorder=1)
     ax.plot(x, o, "_", color=GRAY, ms=12, mew=1.5, label="S0+I (start model of Arm B)")
-    ax.plot(x, b, "o", color=VERM, ms=5.5, mec="white", mew=0.6, label="Arm B: trajectory rule", zorder=3)
-    ax.plot(x, a, "s", color=BLUE, ms=5.2, mec="white", mew=0.6, label="Arm A: static rule", zorder=3)
+    ax.plot(x + d, b, "o", color=VERM, ms=5.5, mec="white", mew=0.6, label="Arm B: trajectory rule", zorder=3)
+    ax.plot(x - d, a, "s", color=BLUE, ms=5.2, mec="white", mew=0.6, label="Arm A: static rule", zorder=3)
     i = names.index("F2")
     ax.annotate(f"only miss: {b[i]:.2f}%", (i, b[i]), (10, 0), textcoords="offset points", va="center", fontsize=8)
-    ax.text(len(names) - 0.42, 1.08, "1% tolerance", ha="right", va="bottom", fontsize=8)
+    ax.text(6.5, 1.08, "1% tolerance", ha="center", va="bottom", fontsize=8)          # F7 and F8 leave this spot free
     ax.set(yscale="log", ylim=(0.008, 5), ylabel="Worst own-peak error (%)", xlim=(-0.6, len(names) - 0.4))
     plain_log(ax.yaxis, [0.01, 0.1, 1])
     ax.grid(True, axis="y", color=GRID, lw=0.5)
@@ -169,26 +170,30 @@ def fig3():
     last = t >= 70
     fe = ref[:, 2]
     peak = np.abs(fe).max()
-    fig, axes = plt.subplots(3, 1, figsize=(WIDE, 4.1), height_ratios=(0.8, 0.9, 1.15), layout="constrained")
+    fig, axes = plt.subplots(3, 1, figsize=(WIDE, 4.2), height_ratios=(0.9, 1, 1), layout="constrained")
     ax, bx, cx = axes
-    ax.plot(t, 100 * fe / peak, color=INK, lw=0.7)
-    ax.axvspan(70, 80, color="#dcebf5", lw=0, zorder=0)
-    ax.set(xlim=(0, 80), ylabel="$q_5$ (% of peak)")
-    title(ax, "a", "FE reference, full window (shaded: enlarged below)")
-    bx.plot(t[last], 100 * fe[last] / peak, color=INK, lw=2.6, label="FE")
-    title(bx, "b", "FE and the three models, last 10 ms")
-    title(cx, "c", "Model error, last 10 ms")
+    ax.plot(t, 100 * fe / peak, color=INK, lw=1.8, label="FE")
     for label, color, m in models:
         q = m.simulate(*m.initial(u0[beam.free], v0[beam.free]), beam.lam, F.WINDOW)["q"][:, :3]
         rms = R.own_peak_error_pct(q, ref)[2]
-        bx.plot(t[last], 100 * q[last, 2] / peak, color=color, lw=0.9, ls=(0, (4, 2)))
-        err = 100 * (q[last, 2] - fe[last]) / peak
-        cx.plot(t[last], err, color=color, lw=1.3, label=f"{label}: {rms:.2f}%")
-    bx.text(75.2, 55, "curves coincide\nat this scale", ha="right", fontsize=8, color=MUTED, linespacing=0.95)
-    bx.set(xlim=(70, 80), ylabel="$q_5$ (% of peak)")
-    bx.tick_params(labelbottom=False)
+        err = 100 * (q[:, 2] - fe) / peak
+        assert abs(np.sqrt(np.mean(err**2)) - rms) < 1e-6 * rms
+        ax.plot(t, 100 * q[:, 2] / peak, color=color, lw=0.6, ls=(0, (4, 3)))
+        bx.plot(t, err, color=color, lw=0.8, label=f"{label}: {rms:.2f}%")
+        cx.plot(t[last], err[last], color=color, lw=1.3)
+    title(ax, "a", "Mode 5: FE (black) and the three models (dashed), which coincide at this scale")
+    title(bx, "b", "Model error")
+    title(cx, "c", "Model error, last 10 ms")
+    for a in (bx, ax):
+        a.axvspan(70, 80, color="#dcebf5", lw=0, zorder=0)
+        a.set(xlim=(0, 80))
+    ax.tick_params(labelbottom=False)
+    ax.set(ylabel="$q_5$ (% of peak)", ylim=(-110, 110), yticks=(-100, 0, 100))
+    bx.set(ylabel="Error (% of peak)")
     cx.set(xlim=(70, 80), xlabel="Time (ms)", ylabel="Error (% of peak)")
-    cx.legend(ncol=3, loc="upper right", bbox_to_anchor=(1.0, 1.19), title=None, handlelength=1.6, borderaxespad=0)
+    leg = bx.legend(ncol=3, loc="lower right", bbox_to_anchor=(1.0, 0.98), handlelength=1.6, borderaxespad=0)
+    for line in leg.get_lines():
+        line.set_linewidth(1.6)
     for a in axes:
         a.grid(True, color=GRID, lw=0.5)
         a.set_axisbelow(True)
@@ -234,7 +239,7 @@ def render_beam(u, path, exaggeration=25.0):
         pl.add_mesh(pv.Box(bounds=(x0, x0 + 9, -5, width + 5, -9, 11)), color="#9a9a9a")
     pl.enable_parallel_projection()
     focus = (length / 2, width / 2, 0)
-    pl.camera_position = [(length / 2 + 45, -length, 100), focus, (0, 0, 1)]
+    pl.camera_position = [(length / 2, -length, 95), focus, (0, 0, 1)]
     pl.camera.parallel_scale = 37
     img = pl.screenshot(None, return_img=True)
     pl.close()
@@ -253,8 +258,8 @@ def fig4():
 
     beam = F.FlatBeam()
     img, lim = render_beam(beam.case_state(S3.case("E8"))[0], None)
-    fig = plt.figure(figsize=(WIDE, 4.9), layout="constrained")
-    top, low = fig.subfigures(2, 1, height_ratios=(1, 2.05))
+    fig = plt.figure(figsize=(WIDE, 4.6), layout="constrained")
+    top, low = fig.subfigures(2, 1, height_ratios=(0.72, 2.05))
     ax, cb = top.subplots(1, 2, width_ratios=(1, 0.012))
     ax.imshow(img, interpolation="lanczos")
     ax.axis("off")
@@ -275,7 +280,7 @@ def fig4():
         ax.spines["left"].set_visible(False)
         ax.spines["bottom"].set_visible(k == 6)
         ax.tick_params(axis="x", length=3 if k == 6 else 0)
-        ax.text(1.02, 0.5, f"mode {k + 1}\n{hz} Hz" + ("" if kept else "\nnot kept"), transform=ax.transAxes, va="center", fontsize=8,
+        ax.text(1.02, 0.5, f"mode {k + 1}\n{hz} Hz" + ("" if kept else "\nnot retained"), transform=ax.transAxes, va="center", fontsize=8,
                 color=INK if kept else MUTED)
     title(axes[0], "b", "Transverse mode shapes")
     axes[-1].set_xlabel("Position (mm)")
@@ -283,14 +288,14 @@ def fig4():
     axes = right.subplots(2, 1, sharex=True)
     for ax, letter, key, text in zip(axes, "cd", ("mode7_dir", "dual7"), ("Direction added by mode 7", "Seventh dual (static rule)")):
         x, u, w = hermite(full(g[key]))
-        nodal = full(g[key])
-        scale = max(np.abs(nodal[0::3]).max(), np.abs(nodal[1::3]).max())
+        scale = max(np.abs(u).max(), np.abs(w).max())
         ax.axhline(0, color="#bdbdbd", lw=0.6)
         ax.plot(x, w / scale, color=INK, label="transverse")
         ax.plot(x, u / scale, color=VERM, ls=(0, (5, 1.5)), label="axial")
         ax.set(ylim=(-1.2, 1.2), yticks=(-1, 0, 1), xlim=(0, 228.6), ylabel="Normalized")
         title(ax, letter, text)
-    axes[0].legend(ncol=2, loc="lower right", bbox_to_anchor=(1.02, 0.97), handlelength=1.8, columnspacing=1, borderaxespad=0.1)
+    axes[1].text(31, 0.88, "axial", color=VERM, fontsize=8)
+    axes[1].annotate("transverse", (115, 0.07), (112, 0.62), fontsize=8, ha="left", arrowprops=dict(arrowstyle="-", lw=0.5, color=MUTED))
     axes[-1].set_xlabel("Position (mm)")
     save(fig, "fig_beam_modes")
 
@@ -306,8 +311,8 @@ def fig5():
     def envelope(x):
         return np.array([2 * abs(np.mean(x[(i - 10) * 256:i * 256, 2] * weights)) for i in end])
 
-    styles = {"aligned": (INK, "aligned: $3\\Omega=\\omega_5$", 8, "bottom"), "detuned_low": ("#4d8fb8", "mode 5 shifted −5%", 7, "bottom"),
-              "detuned_high": ("#b07a3c", "mode 5 shifted +5%", -8, "top")}
+    styles = {"aligned": (INK, "aligned: $3\\Omega=\\omega_5$", 8, "bottom"), "detuned_low": (MUTED, "mode 5 shifted −5%", 7, "bottom"),
+              "detuned_high": ("#a3a3a3", "mode 5 shifted +5%", -8, "top")}
     data = {name: np.load(out / f"{name}.npz") for name, _ in cases}
     final = envelope(data["aligned"]["fe"])[-1]
     for name, (color, text, dy, va) in styles.items():
@@ -319,9 +324,9 @@ def fig5():
     ax.plot([], [], color=INK, label="FE")
     ax.plot([], [], "o", mfc="white", mec=INK, ms=4, label="static ROM")
     ax.legend(loc="center right", bbox_to_anchor=(1, 0.58), ncol=2, handlelength=1.5)
-    ax.set(xlim=(5, 163), ylim=(0, 108), xlabel="Drive cycle (end of ten-cycle window)", ylabel="Mode-5 amplitude at $3\\Omega$\n(% of aligned final value)")
+    ax.set(xlim=(0, 163), ylim=(0, 108), xticks=range(0, 161, 40), xlabel="Drive cycle (end of ten-cycle window)", ylabel="Mode-5 amplitude at $3\\Omega$\n(% of aligned final value)")
     ax.grid(True, axis="y", color=GRID, lw=0.5)
-    title(ax, "a", "Build-up of mode 5")
+    title(ax, "a", "Build-up of mode 5", pad=18)
 
     bx.axvspan(1, 5, color="#f3f3f3", lw=0, zorder=0)
     bx.axvline(1, color=INK, lw=0.8, ls="--")

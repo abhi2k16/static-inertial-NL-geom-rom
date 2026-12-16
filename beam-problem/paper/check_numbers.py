@@ -126,6 +126,9 @@ C = [
     ("Arm B offline (CPU-s)", b_off, "Offline total & 727.7", 1),
     ("Arm B predictions (CPU-s)", recB["cutoffs"]["3.0"]["cost_s"]["per_prediction_total"], "16 releases & 193.7", 1),
     ("Arm B total (CPU-s)", recB["cutoffs"]["3.0"]["cost_s"]["total_charged"], "Total & 921.5", 1),
+    ("Arm B total without screening rollouts (CPU-s)", recB["cutoffs"]["3.0"]["cost_s"]["total_charged"] - (b_pre - recB["base_cpu_s"]), "cost 606.8", 1),
+    ("Arm A over Arm B without screening", recA["cost_s"]["total_charged"] / (recB["cutoffs"]["3.0"]["cost_s"]["total_charged"] - (b_pre - recB["base_cpu_s"])), "0.91", 2),
+    ("Arm B cost at which Arm A keeps ratio 0.8 (CPU-s)", recA["cost_s"]["total_charged"] / 0.8, "=690.5", 1),
     # Phase 3: Appendix A
     ("replay: R4 before purchase, max (%)", max(r30[0]["r4_diagnostic"].values()), "R4 was 0.70\\%", 2),
     ("replay: worst error before purchase (%)", max(r30[0]["guarded_worst"].values()), "worst error was 2.34\\%", 2),
