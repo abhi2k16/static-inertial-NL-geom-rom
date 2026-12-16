@@ -6,6 +6,7 @@ Each check gives: the label, the value from the results, the text as printed, an
 value rounded to those decimals equals the printed number AND the printed text occurs in manuscript.tex. Numbers that exist only in the
 run sheet (docs/run_sheet.md) are checked against its text and listed separately. Exit code 1 if any check fails.
 """
+import hashlib
 import json
 import math
 import re
@@ -377,11 +378,17 @@ for src, tex in (("underestimates by 1.7-7.1", "factors of 1.7--7.1"), ("R4 0.28
     fails += not ok
     print(f"  {src:45s} [{'ok' if ok else 'PROBLEM'}]")
 
-# Freeze hashes quoted in Appendix A
-for f, prefix in (("protocol.sha256", "4387f9ca"), ("rule.sha256", "c8c755b9")):
-    ok = (HERE.parent / f).read_text().startswith(prefix) and f"\\texttt{{{prefix}\\ldots}}" in TEX
+# Check the underlying records independently of manuscript wording.
+for f, source, prefix in (("protocol.sha256", "protocol.md", "4387f9ca"),
+                          ("rule.sha256", "rule.md", "c8c755b9"),
+                          ("prospective.sha256", "static_rule.md", "2209f1a5"),
+                          ("prospective.sha256", "protocol_prospective.md", "df9ac5ce"),
+                          ("matched7_prosp.sha256", "protocol_matched7_draft.md", "f6234d95")):
+    digest = hashlib.sha256((HERE.parent / source).read_bytes()).hexdigest()
+    ok = digest.startswith(prefix) and [digest, source] in [
+        row.split() for row in (HERE.parent / f).read_text().splitlines()]
     fails += not ok
-    print(f"  hash {f:40s} [{'ok' if ok else 'PROBLEM'}]")
+    print(f"  hash {source:40s} [{'ok' if ok else 'PROBLEM'}]")
 
 # Release tables (Appendix B) against the frozen protocol files
 def md_rows(path):
