@@ -38,6 +38,10 @@ hs = J(RES / "stage3" / "m2_hybrid_static.json")
 h1_eigs = [float(x) for x in re.findall(r'"min_mass_eigenvalue": ([0-9.e+-]+)', (RES / "stage1" / "h1.json").read_text())]
 hy = J(RES / "stage3" / "m2_hybrid.json")
 sev = J(RES / "diagnosis" / "seventh_dual.json")
+PANEL = HERE.parents[1] / "panel-problem" / "results" / "panel"       # transfer of the static rule (Arm A of protocol_panel.md)
+pa = J(PANEL / "fresh" / "score.json")["arms"]["A"]
+pa_err = sorted(r["error_pct"] for r in pa["releases"].values())
+pa_val = J(PANEL / "models" / "armA_model.json")
 recA = J(RES / "prospective" / "predictions" / "A_record.json")
 recB = J(RES / "prospective" / "predictions" / "B_record.json")
 rep = J(RES / "stage2_replay" / "replay.json")["replays"]
@@ -156,6 +160,12 @@ C = [
     ("bending-strain error, 6 duals (x1e-3)", 1e3 * duals["validation"]["validation"]["6"]["median_axial_transverse_membrane_bending"][3], "8.8", 1),
     ("bending-strain error, 7 duals (x1e-4)", 1e4 * duals["validation"]["validation"]["7"]["median_axial_transverse_membrane_bending"][3], "3.8", 1),
     ("chosen duals", duals["validation"]["chosen_duals"], "selected seven duals", None),
+    ("panel transfer: fresh releases", len(pa_err), "None of\n16 fresh releases met the tolerance (median", 0),
+    ("panel transfer: releases meeting tolerance", pa["k"], "met the tolerance on none of\n16 releases", None),
+    ("panel transfer: median (%)", (pa_err[7] + pa_err[8]) / 2, "median error 27\\%", 0),
+    ("panel transfer: worst (%)", pa_err[-1], "worst 72\\%", 0),
+    ("panel static metric at the stop", pa_val["validation"][str(pa_val["chosen_duals"])]["metric"], "metric of 0.479", 3),
+    ("beam static metric quoted with the panel", duals["validation"]["validation"]["7"]["metric"], "against 0.0196 for the beam", 4),
     ("7 duals: releases all seeds below 1%", duals["summary"]["7"]["all_seeds_below_1pct"], "met the tolerance on all 16 releases", None),
     ("7 duals worst (%)", duals["summary"]["7"]["worst_median"], "0.078", 3),
     ("added singular values (x1e-6)", 1e6 * duals["validation"]["candidates"][0]["sigma_rel"], "about $2\\times10^{-6}$", None),
@@ -213,6 +223,7 @@ EXACT = {
     "M2 archived ranges: releases all seeds below 1% (small, large)": [13, 14],
     "M2 static ranges: releases all seeds below 1% (small, large)": [14, 14],
     "hybrid (projected labels): releases where M2 better in worst mode": 16,
+    "panel transfer: releases meeting tolerance": 0,
     "chosen duals": 7,
     "7 duals: releases all seeds below 1%": 16,
     "robustness: chosen duals in every variant": [7],
