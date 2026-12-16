@@ -145,18 +145,9 @@ C = [
     ("fixed-P4 replay: initial conditions within tolerance", fp["checks"]["within_1pct"], "15 of 16 were within", None),
     ("fixed-P4 replay: differences vs frozen", fp["checks"]["max_reach_difference_vs_frozen"] + fp["checks"]["max_prediction_difference_vs_frozen"] + fp["checks"]["max_error_difference_vs_frozen_pct"], "reproduced its reach values", None),
     # Phase 3: Appendix A
-    ("replay: R4 before purchase, max (%)", max(r30[0]["r4_diagnostic"].values()), "R4 was 0.70\\%", 2),
-    ("replay: worst error before purchase (%)", max(r30[0]["guarded_worst"].values()), "worst error was 2.34\\%", 2),
-    ("replay: R4 after P4, max (%)", max(r30[1]["r4_diagnostic"].values()), "it was 2.40\\%", 2),
-    ("replay: worst error after P4 (%)", max(r30[1]["guarded_worst"].values()), "0.196\\%.", 3),
     ("replay: S0+I initial conditions below 1%", r30[0]["below_1pct"], "on only one of the seven", None),
-    ("dev amended H3, cutoff 3.0", rep["3.0"]["amended_h3_spearman"], "replay it was 0.93", 2),
-    ("dev amended H3, cutoff 2.0", rep["2.0"]["amended_h3_spearman"], "and 0.92", 2),
-    ("dev amended H3 pairs", rep["3.0"]["pairs"], "over 13 pairs", None),
-    ("H1 initial conditions improved", len(h1["improved"]), "It did so on all six", None),
+    ("H1 initial conditions improved", len(h1["improved"]), "held on all six", None),
     ("H1 largest frequency-error reduction (points)", h1_red, "at most 0.0025 percentage", 4),
-    ("static refinement worst, min (%)", min(stc_worst), "between 2.33\\%", 2),
-    ("static refinement worst, max (%)", max(stc_worst), "and 2.40\\%", 2),
     # Diagnosis
     ("field outside M2 basis (E5, E8)", [e58[c]["fe_outside_m2_basis_rel"] for c in ("E5", "E8")], "about $5\\times10^{-5}$", None),
     ("Table 2: 550 samples E5", sweep["control_550"]["E5"]["own_peak_median"][2], "550 samples & 1.06", 2),
@@ -411,12 +402,11 @@ for label, value, printed, nd in C:
     fails += status != "ok"
     print(f"{label[:66]:66s} {shown[:16]:>16s}  {printed[:40]}  [{status}]")
 
-# Appendix A.1 numbers quoted from the frozen rule.md Section 7 (hashed in rule.sha256)
+# Appendix A numbers quoted from the frozen rule.md Section 7 (hashed in rule.sha256)
 RULE = (HERE.parent / "rule.md").read_text(encoding="utf-8")
-print("\nAppendix A.1 numbers against rule.md Section 7:")
-for src, tex in (("underestimates by 1.7-7.1", "factors of 1.7--7.1"), ("R4 0.28-0.70%, true 0.84-2.34%", "0.28--0.70\\% against 0.84--2.34\\%"),
-                 ("overestimates by 1.5-10", "factors of 1.5--10"), ("R4 0.77-2.76%, true 0.09-0.83%", "0.77--2.76\\% against\n0.09--0.83\\%"),
-                 ("R4 19.7% against 21.5%", "19.7\\% against 21.5\\%"), ("runs from 0.1 to 7.1", "from 0.1 to 7.1")):
+print("\nAppendix A numbers against rule.md Section 7:")
+for src, tex in (("underestimates by 1.7-7.1", "factors of 1.7--7.1"), 
+                 ("overestimates by 1.5-10", "factors of 1.5--10"), ):
     ok = src in RULE and tex in TEX
     fails += not ok
     print(f"  {src:45s} [{'ok' if ok else 'PROBLEM'}]")

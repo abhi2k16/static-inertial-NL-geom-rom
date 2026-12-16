@@ -30,8 +30,8 @@ rep("\\todo{Repository and archive identifiers.}\n",
     "\\paragraph{Competing interests.} \\todo{Authors to declare.}\n\n"
     "\\paragraph{Author contributions.} \\todo{Authors to complete.}\n\n"
     "\\paragraph{Use of AI tools.} AI assistance was substantive in this work. Anthropic's Claude (used through the Claude Code tool) and OpenAI's Codex were used to write and run the simulation, analysis and plotting scripts; to check the numerical values in the manuscript against the stored results; to prepare figures, including the graphical abstract; to draft, edit and review the manuscript text and bibliography; and to review drafts. The authors specified each study and decision rule, approved each step, reviewed and verified the computational procedures, numerical results and scientific interpretations, and take full responsibility for the work. \\todo{Authors to verify and adjust this statement before submission.}\n")
-rep("\\bibliographystyle{unsrtnat}",
-    "\\clearpage\n\\section*{Graphical abstract}\n\\begin{center}\n\\includegraphics[width=\\textwidth]{graphical_abstract.pdf}\n\\end{center}\n\\clearpage\n\n\\bibliographystyle{unsrtnat}")
+rep("\\end{document}",
+    "\\clearpage\n\\section*{Graphical abstract}\n\\begin{center}\n\\includegraphics[width=\\textwidth]{graphical_abstract.pdf}\n\\end{center}\n\n\\end{document}")
 out = base / "submission_nd"
 out.mkdir(exist_ok=True)
 (out / "manuscript_nd.tex").write_text(t, encoding="utf-8")
