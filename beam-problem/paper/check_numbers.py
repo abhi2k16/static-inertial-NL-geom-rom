@@ -137,6 +137,7 @@ C = [
     ("fixed-P4 replay: fixed P4 unconditional (CPU-s)", fs["totals_serial_cpu_s"]["V1"], "any rollouts 405.4", 1),
     ("fixed-P4 replay: Arm A serial total (CPU-s)", fs["A_total_serial_cpu_s"], "against 302.6", 1),
     ("fixed-P4 replay: A over B", fs["A_over_variant"]["B"], "cost was 0.51", 2),
+    ("Results: serial A over B", fs["A_over_variant"]["B"], "A/B cost ratio of 0.51", 2),
     ("fixed-P4 replay: A over guarded fixed P4", fs["A_over_variant"]["V2"], "0.58 of the guarded", 2),
     ("fixed-P4 replay: A over unconditional fixed P4", fs["A_over_variant"]["V1"], "0.75 of the unconditional", 2),
     ("fixed-P4 replay: guard accepts", fp["checks"]["guard_accepts"], "accepted all 16 targets", None),
