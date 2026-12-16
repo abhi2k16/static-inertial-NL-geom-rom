@@ -101,9 +101,9 @@ C = [
     ("M2 6 duals E8 mode 5 (%)", duals["summary"]["6"]["E8"][2], "E8 (1.39\\%)", 2),
     ("M2 archived ranges: releases with median below 1% (small, large)", [m2["summary"][b]["releases_median_below_1pct"] for b in ("small", "large")], "14 of 16 releases in the median over five sampling seeds at both sample budgets", None),
     ("M2 archived ranges, small budget: extra single-seed miss E16 (%)", m2["evaluation"]["small"]["E16"]["max_worst"], "E16 (1.12\\%)", 2),
-    ("M2 archived ranges: releases all seeds below 1% (small, large)", [m2["summary"][b]["releases_all_replicates_below_1pct"] for b in ("small", "large")], "at the smaller budget one seed also missed E16", None),
-    ("M2 static ranges: releases all seeds below 1% (small, large)", [m2s["summary"][b]["releases_all_replicates_below_1pct"] for b in ("small", "large")], "gave 14 of 16 for every seed and both budgets", None),
-    ("hybrid (projected labels): releases where M2 better in worst mode", sum(max(v["hybrid_median"]) > max(v["m2_median"]) for v in hy["table"].values()), "every release became worse", None),
+    ("M2 archived ranges: releases all seeds below 1% (small, large)", [m2["summary"][b]["releases_all_replicates_below_1pct"] for b in ("small", "large")], "At the smaller budget, one seed also exceeded the tolerance on E16", None),
+    ("M2 static ranges: releases all seeds below 1% (small, large)", [m2s["summary"][b]["releases_all_replicates_below_1pct"] for b in ("small", "large")], "met the tolerance on 14 of 16 releases for every seed and both budgets", None),
+    ("hybrid (projected labels): releases where M2 better in worst mode", sum(max(v["hybrid_median"]) > max(v["m2_median"]) for v in hy["table"].values()), "the correction increased the error on every release", None),
     ("hybrid (static labels) P4 mode 3, M2 (%)", min(hs["p4_gate"][s]["m2"][1] for s in hs["p4_gate"]), "0.13\\%", 2),
     ("hybrid (static labels) P4 mode 3, corrected (%)", hs["p4_gate"]["1"]["corrected"][1], "1.45\\%", 2),
     # Methods (Section 3)
@@ -178,7 +178,7 @@ C = [
     ("bending-strain error, 7 duals (x1e-4)", 1e4 * duals["validation"]["validation"]["7"]["median_axial_transverse_membrane_bending"][3], "3.8", 1),
     ("chosen duals", duals["validation"]["chosen_duals"], "selected seven duals", None),
     ("panel transfer: fresh releases", len(pa_err), "None of\n16 fresh releases met the tolerance (median", 0),
-    ("panel transfer: releases meeting tolerance", pa["k"], "met the tolerance on none of\n16 releases", None),
+    ("panel transfer: releases meeting tolerance", pa["k"], "met the tolerance on none of 16 releases", None),
     ("panel transfer: median (%)", (pa_err[7] + pa_err[8]) / 2, "median error 27\\%", 0),
     ("panel transfer: worst (%)", pa_err[-1], "worst 72\\%", 0),
     ("panel static metric at the stop", pa_val["validation"][str(pa_val["chosen_duals"])]["metric"], "metric of 0.479", 3),
@@ -206,9 +206,9 @@ C = [
     ("Arm B per prediction (CPU-s)", dec["cost_split_s"]["B"]["per_prediction_mean"], "12.1", 1),
     ("break-even predictions", dec["break_even_predictions"], "about 34 predictions", 0),
     ("sensitivity seeds 2-5", sorted(set(dec["sensitivity"]["A_seeds"].values())), "seeds 2--5: 16/16 each", None),
-    ("sensitivity cutoff 2.0", dec["sensitivity"]["B_cut2.0"], "cutoff 2.0 (bought P5): 15/16", None),
+    ("sensitivity cutoff 2.0", dec["sensitivity"]["B_cut2.0"], "cutoff 2.0 (selected P5): 15/16", None),
     ("A chose seven duals", dec["A_chosen_duals"], "Arm A again selected seven duals", None),
-    ("weak modes, failures, resolution flags (A, B)", [dec["failures"], dec["resolution_flags"], dec["counts_against_k4"]], "no classification changed", None),
+    ("weak modes, failures, resolution flags (A, B)", [dec["failures"], dec["resolution_flags"], dec["counts_against_k4"]], "Refining the reference time step left all classifications unchanged", None),
     # Post hoc checks (results/posthoc)
     ("hybrid labels over FE acceleration, max (%)", 100 * max(max(v["label_over_a"]) for v in rows), "below 0.42\\%", None),
     ("hybrid labels: power above 3 kHz below 0.001%", max(max(v["label_power_above_3kHz"]) for v in rows), "less than 0.001\\%", None),
@@ -313,6 +313,36 @@ for key, val, decimals in [("H","24.6",1),("P","305.25",2),("T","193.4",1),("C_A
     C.append(("G cost "+key, gc[key], val+"~CPU-s", decimals))
 for i,v in enumerate(["0.489","0.777","0.766","0.611"],start=8):
     C.append((f"G{i+1:02} C7 score", gm["C7_S"][i], v, 3))
+
+# Extrapolation record (Discussion sentence and appendix Table gextrap), read from score.json
+ps = g7["per_start"]
+def gp(i): return ps[f"G{i:02}"]["extrapolation"]["C7"]["peak_over_p4_peak"][2]
+def gsc(i): return ps[f"G{i:02}"]["scores"]["4"]["C7"]["S"]
+low = [i for i in range(1, 17) if gp(i) < 2.3]
+EXACT.update({"G releases with peak ratio below 2.3": [1,2,4,5,6,7,8,13,14]})
+C.extend([
+    ("G releases with peak ratio below 2.3", low, "ratio below 2.3", None),
+    ("G max C7 score for ratio below 2.3", max(gsc(i) for i in low), "scored 0.201 or less", 3),
+    ("G15 peak ratio", gp(15), "peaks of 3.00", 2),
+    ("G16 peak ratio", gp(16), "3.00, 2.63", 2),
+    ("G03 peak ratio", gp(3), "2.63 and 2.34", 2),
+    ("G15 C7 score", gsc(15), "scores of 0.431", 3),
+    ("G16 C7 score", gsc(16), "0.431, 0.283", 3),
+    ("G03 C7 score", gsc(3), "0.283 and 0.236", 3),
+])
+GROUPS = ["mixed bending", "mode 3 dominant", "mode 5 dominant", "initial velocity"]
+for i in range(1, 17):
+    sc = ps[f"G{i:02}"]["scores"]["4"]; ex = ps[f"G{i:02}"]["extrapolation"]["C7"]
+    a_, c_ = sc["A7"]["S"], sc["C7"]["S"]
+    gain = f"$-${abs(a_-c_):.3f}" if a_ < c_ else f"{a_-c_:.3f}"
+    row = (f"G{i:02} & {GROUPS[(i-1)//4]} & {ex['peak_over_range'][2]:.2f} & {ex['peak_over_p4_peak'][2]:.2f} & "
+           f"{a_:.3f} & {c_:.3f} & {gain} \\\\")
+    ok = row in TEX_FLAT
+    fails_table = globals().setdefault("fails_table", [])
+    if not ok:
+        fails_table.append(f"G{i:02}")
+    C.append((f"Table gextrap row G{i:02}", row, row, None))
+    EXACT[f"Table gextrap row G{i:02}"] = row if ok else None
 
 # Numbers whose only source is the run sheet (checked against its text)
 RUNSHEET_ONLY = [
