@@ -164,10 +164,10 @@ CHECKS += [
 # ---- Abstract, Conclusions, Appendix B
 CHECKS += [
     exact("abstract, I", [s1["arms"]["A"]["k"], s1["arms"]["B"]["k"]], [0, 11], "met the tolerance in no case and the lowest 40 modes in 11"),
-    exact("abstract, II", s2["models"]["B"]["k"], 14, "met it in 14 cases, without margin"),
+    exact("abstract, II", s2["models"]["B"]["k"], 14, "met it in 14 cases, which is exactly the required number"),
     exact("abstract, III", s3["primary"]["k_L"], 13, "met it in 13 cases and therefore failed the criterion"),
     exact("abstract, false flags", [s3["predictor"][a]["table"]["flag_pass"] for a in "VL"], [2, 1], "with two and one false flags"),
-    num("abstract, saving", 1 - cost["totals_cpu_s"]["C"]/cost["totals_cpu_s"]["L"], r"at 31\% lower cost. A later", 0, scale=100),
+    num("abstract, saving", 1 - cost["totals_cpu_s"]["C"]/cost["totals_cpu_s"]["L"], r"complete rebuilding at 31\% lower cost, although neither", 0, scale=100),
     exact("conclusions, 96", [bases[f"universal 96, Set III, N{n}"]["counts"] for n in (200, 400)], [[2, 2, 0, 12], [4, 0, 0, 12]], "With 400 modes it classified the predictions of that basis correctly"),
     num("conclusions, saving", 1 - cost["totals_cpu_s"]["C"]/cost["totals_cpu_s"]["L"], r"complete rebuilding at 31\% lower", 0, scale=100),
 ]
@@ -177,6 +177,28 @@ for folder, name in (("fresh", "I"), ("fresh2", "II"), ("fresh3", "III")):
         o = f"R{int(k[1:]) + 1}"
         area = " and ".join("$[%d,%d]\\times[%d,%d]$" % tuple(round(x * 48) for x in b) for b in cases[k]["boxes"])
         CHECKS.append(row(f"load {k}", [f"{k}, {o}", area, f"{cases[k]['energy_E0']:.1f}", f"{abs(cases[k]['resultant_N']):.1f}", f"{abs(cases[o]['resultant_N']):.1f}"]))
+
+# ---- review revisions
+rg = read("explore_fresh3/review/regions.json"); pk = read("explore_fresh3/review/peaks.json"); ld = read("explore_fresh3/review/loads.json"); po = read("explore_fresh3/review/pools.json")
+mv = [k for k in pk if k.startswith("V ") and pk[k]["history"] >= 1]; ml = [k for k in pk if k.startswith("L ") and pk[k]["history"] >= 1]
+mp = lambda a: max(abs(v["peak_abs"]) for k, v in pk.items() if k.startswith(a + " ")); mi = lambda a: max(v["largest_instant"] for k, v in pk.items() if k.startswith(a + " "))
+mk = lambda r: read(f"explore_fresh3/models/{r}_model.json")["cpu_s"]
+CHECKS += [
+    row("by region, universal", ["Universal, 64, by region", "III", 200, *rg["universal 64, Set III, N200"]["counts"]]), row("by region, load-aware", ["Load-aware, 64, by region", "III", 200, *rg["load-aware 64, Set III, N200"]["counts"]]),
+    num("peak error V", mp("V"), r"was 2.7\% for the universal", 1), num("peak error L", mp("L"), r"and 1.7\% for the load-aware", 1),
+    exact("peak misses", [len(mv), sum(abs(pk[k]["peak_abs"]) < 1 for k in mv), sum(abs(pk[k]["peak_abs"]) < 1 for k in ml), len(ml)], [6, 3, 2, 3], "Of the 6 cases that the universal basis missed, 3 had a peak error below 1\\%, and the same held for 2 of the 3 misses"),
+    num("instant error V", mi("V"), r"was much larger, 15.2\%", 1), num("instant error L", mi("L"), r"and 7.4\% of the reference peak", 1),
+    exact("pool decisions V", [po["decisions_by_region"][f"V N{n}"] for n in (300, 400, 1200)], [[3, 0, 2, 3]] * 3, "did not change between 300 and 1200 modes"),
+    exact("pool decisions V96", [po["decisions_by_region"]["V96 N200"], po["decisions_by_region"]["V96 N250"]], [[1, 1, 0, 6], [2, 0, 0, 6]], "R37 for the 96-coordinate basis, which was already flagged with 250 modes"),
+    num("V96 R37 at 250", po["regions"]["R37"]["V96"]["250"], r"(2.74\%)", 2),
+    num("R43 at 250", po["regions"]["R43"]["V"]["250"], r"(1.01\% to 1.19\%)", 2, number=1.01), num("R43 at 1200", po["regions"]["R43"]["V"]["1200"], r"(1.01\% to 1.19\%)", 2, number=1.19),
+    exact("pool L", all(po["decisions_by_region"][f"L N{n}"] == [2, 0, 0, 6] for n in po["pools"]), True, "no decision changed at any pool size"),
+    num("selection 200", read("models3/L_R33_model.json")["cpu_s"]["selection_and_ranking"] * 0 + read("explore_fresh3/models/L96_200_R33_model.json")["cpu_s"]["selection_and_ranking"], r"from 26 to 59~s", 0, number=26),
+    num("selection 400", read("explore_fresh3/models/L96_400_R33_model.json")["cpu_s"]["selection_and_ranking"], r"from 26 to 59~s", 0, number=59),
+    num("cubic 64", mk("L64_400_R37")["cubic"], r"(1\,233 to 3\,651~s", 0, number=1233), num("cubic 96", mk("L96_400_R33")["cubic"], r"(1\,233 to 3\,651~s", 0, number=3651),
+    exact("candidate loads", [sum(o["kind"] == "edge strip" for o in ld), sum(o["kind"] == "edge strip" and o["N400"] > 1 for o in ld), sum(o["kind"] == "interior" for o in ld), sum(o["kind"] == "interior" and o["N400"] > 1 for o in ld), sum(o["kind"] == "interior" and o["N400"] > 1.5 for o in ld)], [696, 696, 866, 225, 70],
+          "for 696 candidate strips of 2 to 4 elements width along the four edges and 866 interior rectangles. All 696 strips were flagged"),
+]
 
 if __name__ == "__main__":
     sys.exit(run(__file__, selftest="--selftest" in sys.argv, coverage="--coverage" in sys.argv, quiet="--quiet" in sys.argv))
