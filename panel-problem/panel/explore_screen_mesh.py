@@ -4,6 +4,8 @@ mesh or on the candidate pool, and does the check add anything to a purely geome
     python explore_screen_mesh.py run 48 | run 96      -> results/panel/explore_fresh3/screen_mesh/metrics_<n>.json
     python explore_screen_mesh.py history              -> results/panel/explore_fresh3/screen_mesh/history_48.json (linear free vibration from
                                                           the static state, 200 modes, 20 ms: does the RMS share of the omitted strain equal the check?)
+    python explore_screen_mesh.py bases                -> results/panel/explore_fresh3/screen_mesh/bases_48.json (indicator of every scored basis,
+                                                          relative to 200 and to 400 modes, against pass and miss; Sets I and II from metric_own.json)
     python explore_screen_mesh.py compare              -> results/panel/explore_fresh3/screen_mesh/comparison.json
 
 Fixed before running: meshes 48 and 96; the eight load regions of the third set; 64 retained coordinates (modes 1-40 plus 24 ranked);
@@ -96,6 +98,40 @@ def history():
     (OUT / "history_48.json").write_text(json.dumps(out, indent=1))
 
 
+def bases():
+    J = lambda p: json.loads((m.ct.OUT / p).read_text())
+    s1, s2, s3 = J("fresh/score.json"), J("fresh2/score.json"), J("fresh3/score.json")["rows"]
+    own = J("explore_edge/metric_own.json")["own_metric_pct"]
+    e40 = {**{k: v["error_pct"] for k, v in s1["arms"]["B"]["releases"].items()}, **s2["baselines"]["first-protocol Arm B"]["error_pct"]}
+    e64 = {k: v["error_pct"] for k, v in s2["models"]["B"]["releases"].items()}
+
+    def tab(ind, err):
+        c = {"missed_flagged": [], "missed_not_flagged": [], "passed_flagged": [], "passed_not_flagged": []}
+        for k in err:
+            c[("missed" if err[k] >= TOL else "passed") + ("_flagged" if ind[k] > TOL else "_not_flagged")].append(k)
+        first = [k for k in err if int(k[1:]) % 2]
+        return {"counts": [len(v) for v in c.values()], **c, "spearman_regions": float(spearmanr([ind[k] for k in first], [max(err[k], err[f"R{int(k[1:]) + 1}"]) for k in first])[0])}
+    out = {"40 lowest, Sets I and II, N200": tab(own["40"], e40), "universal 64, Set II, N200": tab(own["64"], e64), "indicator": {}}
+    v96 = np.array(J("models3/V96_model.json")["modes_used"]) - 1
+    for name, arm in (("universal 64", "V"), ("load-aware 64", "L"), ("universal 96", "V96")):
+        for N in (200, 400):
+            ind = {}
+            for first, *_ in PAIRS48:
+                d = np.load(OUT / f"A_48_R{first}.npz"); A = d["A"][:N]
+                k = np.zeros(400, bool)
+                if arm == "V96":
+                    k[v96] = True
+                else:
+                    k = d["universal" if arm == "V" else "load_aware"].copy()
+                ind[f"R{first}"] = ind[f"R{first + 1}"] = float(100 * np.sqrt((A[~k[:N]]**2).sum() / (A**2).sum()))
+            out[f"{name}, Set III, N{N}"] = tab(ind, {c: v["error_pct"] for c, v in s3[arm].items()})
+            out["indicator"][f"{name}, N{N}"] = ind
+    out["outside_200_pct"] = {f"R{f}": float(100 * np.sqrt((np.load(OUT / f"A_48_R{f}.npz")["A"][200:]**2).sum() / (np.load(OUT / f"A_48_R{f}.npz")["A"]**2).sum())) for f, *_ in PAIRS48}
+    (OUT / "bases_48.json").write_text(json.dumps(out, indent=1))
+    for k, v in out.items():
+        print(k, v["counts"] + [round(v["spearman_regions"], 2)] if "counts" in v else {a: (round(b, 2) if isinstance(b, float) else "") for a, b in v.items()})
+
+
 def compare():
     d = {n: json.loads((OUT / f"metrics_{n}.json").read_text()) for n in (48, 96)}
     rows = json.loads((m.ct.OUT / "fresh3" / "score.json").read_text())["rows"]
@@ -122,4 +158,4 @@ def compare():
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    {"run": lambda: run(int(sys.argv[2])), "history": history, "compare": compare}[sys.argv[1]]()
+    {"run": lambda: run(int(sys.argv[2])), "history": history, "bases": bases, "compare": compare}[sys.argv[1]]()
