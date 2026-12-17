@@ -3,6 +3,7 @@
     python explore_review_static.py pools       flags of the Set III bases against assessment pools of 200 to 1200 modes (48 x 48)
     python explore_review_static.py regions     region-level counts (a region is inadequate if either direction misses)
     python explore_review_static.py peaks       errors of the peak strain magnitude, Set III, V and L, with the scored history errors
+    python explore_review_static.py cutoffs     false and missed warnings of the two prespecified bases for cutoffs 0.5 to 2.0% (region level)
     python explore_review_static.py loads       common-basis indicator of many candidate loads: where do the indicator and the edge-strip rule
                                                 disagree? (200- and 400-mode assessment)
 Output: results/panel/explore_fresh3/review/{pools,regions,peaks,loads}.json
@@ -109,6 +110,25 @@ def loads():
         print(kind, len(x), {N: {"flagged": sum(o[N] > 1 for o in x), "not": sum(o[N] <= 1 for o in x)} for N in ("N200", "N400")}, "clear disagreement at N400:",
               sum((o["N400"] < .7) if kind == "edge strip" else (o["N400"] > 1.5) for o in x))
     (OUT / "loads.json").write_text(json.dumps(out))
+
+
+
+def cutoffs():
+    """Region-level false and missed warnings of the two prespecified 64-coordinate bases (Set III) for cutoffs 0.5 to 2.0%, with the
+    indicator against 200 and against 400 modes (bases_48.json). A region is inadequate if either direction misses the 1% tolerance.
+    -> results/panel/explore_fresh3/review/cutoffs.json. Exploratory; the prespecified cutoff is 1% with 200 modes."""
+    b = J("explore_fresh3/screen_mesh/bases_48.json")["indicator"]; s = J("fresh3/score.json")["rows"]; out = {"cutoffs": [0.5, 0.75, 1.0, 1.25, 1.5, 2.0], "rows": {}}
+    for arm, name in (("V", "universal 64"), ("L", "load-aware 64")):
+        for N in (200, 400):
+            ind = b[f"{name}, N{N}"]; rows = []
+            for c in out["cutoffs"]:
+                fw = ms = 0
+                for r in range(33, 49, 2):
+                    e = max(s[arm][f"R{r}"]["error_pct"], s[arm][f"R{r + 1}"]["error_pct"]); f = ind[f"R{r}"] > c
+                    fw += bool(f and e < 1); ms += bool((not f) and e >= 1)
+                rows.append([fw, ms])
+            out["rows"][f"{arm} N{N}"] = rows; print(arm, N, rows)
+    (OUT / "cutoffs.json").write_text(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":
