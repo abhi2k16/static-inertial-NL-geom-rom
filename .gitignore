@@ -2,3 +2,16 @@
 !*/
 !*.py
 !.gitignore
+
+# Local manuscript, report and number-checking tools
+paper/
+/docs/experiment_report/
+number_check_template/
+check_numbers.py
+number_check.py
+
+# Plotting and report generation outside the paper directories
+make_*figures.py
+make_graphical_abstract.py
+plot_*.py
+/beam-problem/summarize_forced_pilot.py
