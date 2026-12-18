@@ -1,6 +1,7 @@
 *
 !*/
 !*.py
+!/README.md
 !.gitignore
 
 # Local manuscript, report and number-checking tools
