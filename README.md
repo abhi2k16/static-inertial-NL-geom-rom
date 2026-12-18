@@ -52,7 +52,6 @@ Key findings:
   <img src="beam-problem/paper/figures/matched_comparison.png" alt="Beam model comparison" width="720">
 </p>
 
-Manuscript source: [`beam-problem/paper/manuscript.tex`](beam-problem/paper/manuscript.tex)  
 Study instructions: [`beam-problem/README.md`](beam-problem/README.md)
 
 ---
