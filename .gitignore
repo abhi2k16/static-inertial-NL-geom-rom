@@ -6,6 +6,15 @@
 
 # Local manuscript, report and number-checking tools
 paper/
+!beam-problem/paper/
+!beam-problem/paper/figures/
+beam-problem/paper/*.py
+!beam-problem/paper/figures/graphical_abstract.png
+!beam-problem/paper/figures/matched_comparison.png
+!panel-problem/paper/
+!panel-problem/paper/figures/
+panel-problem/paper/*.py
+!panel-problem/paper/figures/fig_interior.png
 /docs/experiment_report/
 number_check_template/
 check_numbers.py
