@@ -193,23 +193,6 @@ For exact definitions of passes, thresholds, reference steps, amendments, and de
 
 ---
 
-## Manuscripts
-
-- [Beam manuscript](beam-problem/paper/manuscript.tex)
-- [Beam graphical abstract](beam-problem/paper/figures/graphical_abstract.pdf)
-- [Panel manuscript](panel-problem/paper/manuscript.tex)
-- [Cross-study experiment report](docs/experiment_report/report.pdf)
-
-Build the beam manuscript:
-
-```powershell
-cd beam-problem/paper
-latexmk -lualatex manuscript.tex
-python check_numbers.py
-```
-
----
-
 ## Provenance and Integrity
 
 This repository is the live copy of the study workspace. The copied workspace contains 2,513 files that were verified with SHA-256 at copy time. Protocol, rule, and shared-file hashes are preserved in each study's freeze records.
