@@ -102,14 +102,6 @@ Study instructions: [`panel-problem/README.md`](panel-problem/README.md)
 └── docs/run_sheet.md             # Chronological project run record
 ```
 
-Shared beam and panel files are intentionally kept synchronized:
-
-- `rom.py`
-- `static_rule.md`
-- `deviations.md`
-
-Changes to these copies must be applied consistently or recorded in `deviations.md`; frozen protocol records enforce the synchronization.
-
 ---
 
 ## Getting Started
@@ -121,7 +113,6 @@ Changes to these copies must be applied consistently or recorded in `deviations.
 - SciPy
 - Numba
 - `fea_engine` / `computation-suite`
-- LaTeX + LuaLaTeX for rebuilding the manuscripts
 
 The repository does not provide a package manifest. Dependencies are environment-specific to the finite-element computation suite used for the original runs.
 
