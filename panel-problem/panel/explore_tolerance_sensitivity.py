@@ -7,8 +7,11 @@ cutoff stay as recorded; the tolerance 1.0% reproduces every stored pass count (
 Errors are the stored peak- or median-normalized errors of each scoring (weak-output normalization of the protocol is therefore kept). A
 missing or failed prediction (error None) never meets any tolerance. Release level: one count per prediction. Region level: the larger error
 of the two directions of a region (releases 2k-1 and 2k of a set; Set III pairs R33/R34, ...), the Set IV definition.
-For every strategy also: tau_required = the smallest tolerance at which the set's required count is reached (the k-th smallest error;
-required 14 of 16 for Sets I-III, all 4 regions for Set IV).
+For every strategy also: the critical tolerance of the specified count = the k-th smallest error. Acceptance is the strict inequality
+e < tau, so the count is reached for every tolerance strictly ABOVE this value and not at it (k = 14 of 16 for Sets I-III; for Set IV
+there is no prescribed count and "all" is a descriptive measure of complete coverage: the largest release or regional error).
+"continuous": exact comparisons over all tolerances (the counts change only at stored errors): intervals (lo, hi] of tolerance on which
+one strategy is acceptable in more cases than another, at release and region level.
 """
 import json
 import numpy as np
@@ -41,6 +44,9 @@ def kth(e, k):
 
 
 s1, s2, s3, s4 = load("fresh/score.json"), load("fresh2/score.json"), load("fresh3/score.json"), load("fresh4/score.json")
+SEC = {"universal 56": sum(v["meets"] for v in s2["models"]["A"]["releases"].values()),
+       "lowest 40 modes": sum(v is not None and v < 1.0 for v in s2["baselines"]["first-protocol Arm B"]["error_pct"].values())}
+assert SEC == {"universal 56": 14, "lowest 40 modes": 4}, SEC
 SETS = {
     "I": {"n": 16, "need": 14, "strategies": {"transferred beam rule (30)": errs(s1["arms"]["A"]["releases"]), "lowest 40 modes": errs(s1["arms"]["B"]["releases"])},
           "stored_pass": {"transferred beam rule (30)": 0, "lowest 40 modes": 11}},
@@ -52,7 +58,23 @@ SETS = {
     "IV": {"n": 8, "need": None, "strategies": {k: errs(s4["rows"][k]) for k in ("V", "L64", "C")},
            "stored_pass": {"V": 8, "L64": 8, "C": 8}},
 }
-out = {"tolerances_pct": TOL, "note": __doc__, "sets": {}}
+out = {"tolerances_pct": TOL, "note": __doc__, "sets": {}, "continuous": {}}
+
+
+def intervals(a, b):
+    """Maximal intervals (lo, hi] of tolerance on which strategy a is acceptable in more cases than b (counts of errors strictly below tau)."""
+    pts = sorted({v for v in list(a.values()) + list(b.values()) if np.isfinite(v)})
+    cuts = [0.0] + pts
+    res = []
+    for lo, hi in zip(cuts, cuts[1:] + [np.inf]):
+        tau = hi if np.isfinite(hi) else lo + 1.0                 # counts are constant on (lo, hi]
+        if count(a, tau) > count(b, tau):
+            if res and res[-1][1] == lo:
+                res[-1][1] = hi
+            else:
+                res.append([lo, hi])
+    return res
+
 for name, d in SETS.items():
     rec = {"release_level": {}, "region_level": {}, "tau_required": {}}
     for sname, e in d["strategies"].items():
@@ -73,4 +95,14 @@ for name, d in SETS.items():
     print(f"Set {name} (region level, acceptable of {d['n'] // 2})")
     for sname in d["strategies"]:
         print(f"{sname:32s}" + "".join(f"{rec['region_level'][sname][str(t)]:>6d}" for t in TOL) + f"   {rec['tau_required'][sname]['region_level_all']:.3f}")
+st = SETS["III"]["strategies"]; s4s = SETS["IV"]["strategies"]
+reg = lambda e: region_max(e)
+out["continuous"] = {
+    "III release: L above V": intervals(st["L"], st["V"]), "III release: V above L": intervals(st["V"], st["L"]),
+    "III release: V96 above L": intervals(st["V96"], st["L"]), "III release: L above V96": intervals(st["L"], st["V96"]),
+    "IV region: C above V": intervals(reg(s4s["C"]), reg(s4s["V"])), "IV region: V above C": intervals(reg(s4s["V"]), reg(s4s["C"])),
+    "IV region: L64 above C": intervals(reg(s4s["L64"]), reg(s4s["C"])), "IV region: C above L64": intervals(reg(s4s["C"]), reg(s4s["L64"])),
+    "IV release: C above V": intervals(s4s["C"], s4s["V"]), "IV release: V above C": intervals(s4s["V"], s4s["C"])}
+for k, v in out["continuous"].items():
+    print(k, [(round(a, 5), round(b, 5)) if np.isfinite(b) else (round(a, 5), "inf") for a, b in v])
 (R / "explore_fresh3" / "review" / "tolerance_sensitivity.json").write_text(json.dumps(out, indent=1))
